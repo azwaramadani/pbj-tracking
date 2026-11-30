@@ -100,20 +100,28 @@
                 </div>
 
                 {{-- Unit --}}
-                <div>
-                    <label for="Asal_unit" class="mb-2 block text-sm font-medium text-gray-700">
-                        Asal Unit
-                    </label>
-                    <input
-                        type="text"
-                        id="Asal_unit"
-                        name="Asal_unit"
-                        value="{{ old('Asal_unit') }}"
-                        maxlength="255"
-                        placeholder="Masukkan asal unit"
-                        class="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100"
-                    >
-                </div>
+<div>
+    <label for="Id_unit" class="mb-2 block text-sm font-medium text-gray-700">
+        Asal Unit
+    </label>
+
+    <select
+        id="Id_unit"
+        name="Id_unit"
+        class="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100"
+    >
+        <option value="">Pilih Unit</option>
+
+        @foreach ($units as $unit)
+            <option
+                value="{{ $unit->Id_unit }}"
+                @selected(old('Id_unit') == $unit->Id_unit)
+            >
+                {{ $unit->Nama_unit }}
+            </option>
+        @endforeach
+    </select>
+</div>
 
                 {{-- Role --}}
                 <div>

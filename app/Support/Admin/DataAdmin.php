@@ -95,7 +95,7 @@ class DataAdmin
                 ['label' => 'Nama', 'kunci' => 'nama', 'nama' => 'nama'],
                 ['label' => 'Email', 'kunci' => 'email', 'nama' => 'email', 'jenis' => 'email'],
                 ['label' => 'NIP', 'kunci' => 'nip', 'nama' => 'nip'],
-                ['label' => 'Unit', 'kunci' => 'unit', 'nama' => 'unit'],
+                ['label' => 'Unit', 'kunci' => 'Id_unit', 'nama' => 'Id_unit', 'opsi' => []],
                 ['label' => 'Role', 'kunci' => 'role_id', 'nama' => 'role_id', 'opsi' => []],
                 ['label' => 'Status', 'kunci' => 'status', 'nama' => 'status', 'opsi' => ['Aktif', 'Nonaktif']],
 
@@ -152,27 +152,45 @@ class DataAdmin
         ];
     }
 
-    private static function mak(): array
-    {
-        return [
-            'judul' => 'Mata Anggaran (MAK)', 'deskripsi' => 'Kelola referensi mata anggaran kegiatan.',
-            'objek' => 'Mata Anggaran', 'menu' => 'mak', 'tambah' => true,
-            'kartu' => self::kartu([[18, 'Total MAK'], [17, 'MAK Aktif'], ['Rp 2,4 M', 'Total Pagu'], [2026, 'Tahun Anggaran']]),
-            'kolom' => [
-                ['label' => 'Kode MAK',           'tipe' => 'utama', 'kunci' => 'kode'],
-                ['label' => 'Nama Mata Anggaran', 'tipe' => 'teks',  'kunci' => 'nama'],
-                ['label' => 'Jenis',              'tipe' => 'teks',  'kunci' => 'jenis'],
-                ['label' => 'Pagu Anggaran',      'tipe' => 'teks',  'kunci' => 'pagu'],
-                ['label' => 'Tahun',              'tipe' => 'teks',  'kunci' => 'tahun'],
-                ['label' => 'Status',             'tipe' => 'pil',   'kunci' => 'status', 'pil' => self::STATUS_AKTIF],
+    
+private static function mak(): array
+{
+    return [
+        'judul' => 'Mata Anggaran (MAK)',
+        'deskripsi' => 'Kelola referensi mata anggaran kegiatan.',
+        'objek' => 'Mata Anggaran',
+        'menu' => 'mak',
+        'tambah' => true,
+
+        'kartu' => [
+            [
+                'jumlah' => 0,
+                'label' => 'Total MAK',
             ],
-            'baris' => [
-                ['kode' => '02.01.04.12.001', 'nama' => 'Belanja Modal Komputer Lab', 'jenis' => 'Rupiah Murni', 'pagu' => 'Rp 450.000.000', 'tahun' => '2026', 'status' => 'Aktif'],
-                ['kode' => '02.01.04.12.002', 'nama' => 'Belanja Peralatan Jaringan', 'jenis' => 'PNBP',         'pagu' => 'Rp 180.000.000', 'tahun' => '2026', 'status' => 'Aktif'],
-                ['kode' => '02.01.04.12.003', 'nama' => 'Belanja Perangkat Lunak',    'jenis' => 'PNBP',         'pagu' => 'Rp 90.000.000',  'tahun' => '2026', 'status' => 'Aktif'],
+        ],
+
+        'kolom' => [
+            [
+                'label' => 'Kode MAK',
+                'tipe' => 'utama',
+                'kunci' => 'kode',
             ],
-        ];
-    }
+            [
+                'label' => 'Nama Mata Anggaran',
+                'tipe' => 'teks',
+                'kunci' => 'nama',
+            ],
+            [
+                'label' => 'Jenis Anggaran',
+                'tipe' => 'teks',
+                'kunci' => 'jenis',
+            ],
+        ],
+
+        'baris' => [],
+    ];
+}
+
 
     private static function pengajuan(): array
     {
@@ -244,29 +262,56 @@ class DataAdmin
         ];
     }
 
-    private static function approval(): array
-    {
-        $keputusan = ['Menunggu' => 'kuning', 'Perlu Revisi' => 'kuning', 'Disetujui' => 'hijau', 'Ditolak' => 'merah'];
+    
+private static function approval(): array
+{
+    $keputusan = [
+        'Disetujui' => 'hijau',
+        'Revisi'    => 'kuning',
+        'Ditolak'   => 'merah',
+    ];
 
-        return [
-            'judul' => 'Riwayat Approval', 'deskripsi' => 'Pantau catatan keputusan persetujuan setiap tahapan.',
-            'objek' => 'Approval', 'menu' => 'approval', 'tambah' => false, 'filter' => 'keputusan',
-            'kartu' => self::kartu([[76, 'Total Approval'], [8, 'Menunggu'], [62, 'Disetujui'], [6, 'Perlu Revisi']]),
-            'kolom' => [
-                ['label' => 'Referensi', 'tipe' => 'utama', 'kunci' => 'referensi'],
-                ['label' => 'Tahap',     'tipe' => 'teks',  'kunci' => 'tahap'],
-                ['label' => 'Pelaku',    'tipe' => 'teks',  'kunci' => 'pelaku'],
-                ['label' => 'Keputusan', 'tipe' => 'pil',   'kunci' => 'keputusan', 'pil' => $keputusan],
-                ['label' => 'Tanggal',   'tipe' => 'teks',  'kunci' => 'tanggal'],
-                ['label' => 'Catatan',   'tipe' => 'pil',   'kunci' => 'catatan', 'pil' => ['Menunggu pemeriksaan' => 'kuning'], 'huruf' => false],
-            ],
-            'baris' => [
-                ['referensi' => '021/SPK/PHB-JBT/X/2026', 'tahap' => 'Wadir 2',     'pelaku' => 'Wadir 2',        'keputusan' => 'Menunggu',     'tanggal' => '14 Okt 2026', 'catatan' => 'Menunggu pemeriksaan'],
-                ['referensi' => '022/SPK/PHB-JBT/X/2026', 'tahap' => 'Perencanaan', 'pelaku' => 'Dewi Anggraini', 'keputusan' => 'Perlu Revisi', 'tanggal' => '13 Okt 2026', 'catatan' => 'Lampiran anggaran'],
-                ['referensi' => '023/SPK/PHB-JBT/X/2026', 'tahap' => 'PPK',         'pelaku' => 'Dina Rahmawati', 'keputusan' => 'Disetujui',    'tanggal' => '12 Okt 2026', 'catatan' => 'Sesuai ketentuan'],
-            ],
-        ];
-    }
+    return [
+        'judul' => 'Riwayat Approval',
+        'deskripsi' => 'Pantau catatan keputusan persetujuan setiap tahapan.',
+        'objek' => 'Approval',
+        'menu' => 'approval',
+        'tambah' => false,
+        'filter' => 'keputusan',
+
+        'detail' => [
+            ['label' => 'ID Approval', 'kunci' => 'id', 'tetap' => true],
+            ['label' => 'Referensi Surat', 'kunci' => 'referensi', 'tetap' => true],
+            ['label' => 'Tahap Approval', 'kunci' => 'tahap', 'tetap' => true],
+            ['label' => 'Pelaku / Approver', 'kunci' => 'pelaku', 'tetap' => true],
+            ['label' => 'Keputusan', 'kunci' => 'keputusan', 'tetap' => true],
+            ['label' => 'Tanggal Approval', 'kunci' => 'tanggal', 'tetap' => true],
+            ['label' => 'Catatan', 'kunci' => 'catatan', 'tetap' => true],
+            ['label' => 'Versi Pengajuan', 'kunci' => 'versi_pengajuan', 'tetap' => true],
+            ['label' => 'Versi Pengadaan', 'kunci' => 'versi_pengadaan', 'tetap' => true],
+        ],
+
+        // Nilai awal; controller akan menggantinya dengan data database.
+        'kartu' => self::kartu([
+            [0, 'Total Approval'],
+            [0, 'Disetujui'],
+            [0, 'Revisi'],
+            [0, 'Ditolak'],
+        ]),
+
+        'kolom' => [
+            ['label' => 'Referensi', 'tipe' => 'utama', 'kunci' => 'referensi'],
+            ['label' => 'Tahap', 'tipe' => 'teks', 'kunci' => 'tahap'],
+            ['label' => 'Pelaku', 'tipe' => 'teks', 'kunci' => 'pelaku'],
+            ['label' => 'Keputusan', 'tipe' => 'pil', 'kunci' => 'keputusan', 'pil' => $keputusan],
+            ['label' => 'Tanggal', 'tipe' => 'teks', 'kunci' => 'tanggal'],
+            ['label' => 'Catatan', 'tipe' => 'teks', 'kunci' => 'catatan'],
+        ],
+
+        'baris' => [],
+    ];
+}
+
 
     private static function reminder(): array
     {

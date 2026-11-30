@@ -20,33 +20,35 @@ class Pengadaan extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'Id_PPK_assigned',
-        'Id_pengajuan',
-        'Id_MAK',
-        'Jenis_pengadaan',
-        'Metode_pengadaan',
-        'Nominal_anggaran',
-        'Status_pengadaan',
-        'Jumlah_termin',
-        'Vendor',
-        'Tanggal_mulai',
-        'Target_pengiriman',
-        'Tanggal_pengingat',
-        'Nominal_harga_perkiraan',
-        'Nominal_harga_akhir',
-        'Catatan_pengadaan',
-    ];
+    'Id_pengajuan',
+    'Id_MAK',
+    'Id_alokasi',
+    'Jenis_pengadaan',
+    'Metode_pengadaan',
+    'Nominal_anggaran',
+    'Status_pengadaan',
+    'Jumlah_termin',
+    'Vendor',
+    'Tanggal_mulai',
+    'Target_pengiriman',
+    'Tanggal_pengingat',
+    'Nominal_harga_perkiraan',
+    'Nominal_harga_akhir',
+    'Catatan_pengadaan',
+];
 
     protected $casts = [
-    'Nominal_anggaran' => 'decimal:2',
-    'Nominal_harga_perkiraan' => 'decimal:2',
-    'Nominal_harga_akhir' => 'decimal:2',
-    'Jumlah_termin' => 'integer',
-    'Tanggal_mulai' => 'date',
-    'Target_pengiriman' => 'date',
-    'Tanggal_pengingat' => 'date',
-];
+        'Nominal_anggaran' => 'decimal:2',
+        'Nominal_harga_perkiraan' => 'decimal:2',
+        'Nominal_harga_akhir' => 'decimal:2',
+        'Jumlah_termin' => 'integer',
+        'Tanggal_mulai' => 'date',
+        'Target_pengiriman' => 'date',
+        'Tanggal_pengingat' => 'date',
+    ];
+
     // Relasi ke pengajuan surat.
+    
     public function pengajuan(): BelongsTo
     {
         return $this->belongsTo(
@@ -63,6 +65,16 @@ class Pengadaan extends Model
             Mak::class,
             'Id_MAK',
             'Id_MAK'
+        );
+    }
+
+    // Relasi ke alokasi MAK.
+    public function alokasiMak(): BelongsTo
+    {
+        return $this->belongsTo(
+            AlokasiMak::class,
+            'Id_alokasi',
+            'Id_alokasi'
         );
     }
 
@@ -105,13 +117,14 @@ class Pengadaan extends Model
             'Id_pengadaan'
         )->orderBy('Termin_ke');
     }
+
     // Relasi ke seluruh dokumen pengadaan.
-public function dokumen(): HasMany
-{
-    return $this->hasMany(
-        DokumenFile::class,
-        'Id_pengadaan',
-        'Id_pengadaan'
-    );
-}
+    public function dokumen(): HasMany
+    {
+        return $this->hasMany(
+            DokumenFile::class,
+            'Id_pengadaan',
+            'Id_pengadaan'
+        );
+    }
 }

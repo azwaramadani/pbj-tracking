@@ -3,51 +3,172 @@
 namespace App\Http\Controllers\Unit;
 
 use App\Http\Controllers\Controller;
-use App\Support\Unit\DataPermohonan;
+use App\Models\PengajuanSurat;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
 {
-    /** Status yang boleh dipakai pada filter tabel Daftar Pengajuan */
-    private const FILTER_STATUS = ['draft', 'menunggu', 'diproses', 'selesai', 'revisi', 'ditolak'];
+    private const FILTER_STATUS = [
+        'draft',
+        'menunggu',
+        'diproses',
+        'selesai',
+        'revisi',
+        'ditolak',
+    ];
 
-    /** Dashboard role User Unit: kartu ringkasan dan tabel Daftar Pengajuan */
     public function index(Request $request)
     {
         $q = trim((string) $request->query('q', ''));
         $status = (string) $request->query('status', '');
-        $status = in_array($status, self::FILTER_STATUS, true) ? $status : '';
 
-        $pengajuan = DataPermohonan::dashboard()
-            ->when($q !== '', fn ($koleksi) => $koleksi->filter(fn (array $p) => stripos($p['no_surat'], $q) !== false))
-            ->when($status !== '', fn ($koleksi) => $koleksi->where('status', $status))
-            ->values();
+        if (!in_array($status, self::FILTER_STATUS, true)) {
+            $status = '';
+        }
 
-        // Paginasi 6 baris per halaman; halaman di luar rentang dikembalikan ke rentang yang valid
+        // Identitas pengguna yang sedang login.
+        $idUser = auth()->user()->Id_user;
+
+        // Query dasar: hanya pengajuan milik pengguna login.
+        $queryDasar = PengajuanSurat::query()
+            ->where('Id_user_pemohon', $idUser);
+
+        // Menghitung kartu ringkasan berdasarkan status database.
+        $menungguProses = (clone $queryDasar)
+            ->whereIn('Status_surat', [
+                'Menunggu Persetujuan Awal',
+                'Disetujui Wadir 2 & PPK',
+            ])
+            ->count();
+
+        $selesai = (clone $queryDasar)
+            ->where('Status_surat', 'Selesai')
+            ->count();
+
+        $revisi = (clone $queryDasar)
+            ->where('Status_surat', 'Revisi')
+            ->count();
+
+        $ditolak = (clone $queryDasar)
+            ->where('Status_surat', 'Ditolak')
+            ->count();
+
+        // Query tabel dashboard.
+        $query = clone $queryDasar;
+
+        // Pemetaan status tampilan ke status database.
+        $pemetaanStatus = [
+            'draft' => ['Draft'],
+            'menunggu' => ['Menunggu Persetujuan Awal'],
+            'diproses' => ['Disetujui Wadir 2 & PPK'],
+            'selesai' => ['Selesai'],
+            'revisi' => ['Revisi'],
+            'ditolak' => ['Ditolak'],
+        ];
+
+        if ($status !== '') {
+            $query->whereIn(
+                'Status_surat',
+                $pemetaanStatus[$status]
+            );
+        }
+
+        // Pencarian berdasarkan nomor surat atau judul.
+        if ($q !== '') {
+            $query->where(function ($subQuery) use ($q) {
+                $subQuery
+                    ->where('No_surat', 'ILIKE', "%{$q}%")
+                    ->orWhere('Judul_surat', 'ILIKE', "%{$q}%");
+            });
+        }
+
+        // Ambil data terbaru.
+        $data = $query
+            ->orderByDesc('Id_pengajuan')
+            ->get();
+
+        // Sesuaikan bentuk data dengan dashboard.blade.php.
+        $pengajuan = $data->map(function ($item) {
+            $pemetaanTampilan = [
+                'Draft' => 'draft',
+                'Menunggu Persetujuan Awal' => 'menunggu',
+                'Disetujui Wadir 2 & PPK' => 'diproses',
+                'Selesai' => 'selesai',
+                'Revisi' => 'revisi',
+                'Ditolak' => 'ditolak',
+            ];
+
+            return [
+                'id' => $item->Id_pengajuan,
+                'no_surat' => $item->No_surat,
+                'judul' => $item->Judul_surat,
+                'status' => $pemetaanTampilan[$item->Status_surat]
+                    ?? 'menunggu',
+                'tgl_surat' => $item->Tanggal_surat
+                    ? $item->Tanggal_surat->format('d/m/Y')
+                    : '-',
+                'tgl_kirim' => $item->Tanggal_surat
+                    ? $item->Tanggal_surat->format('d/m/Y')
+                    : '-',
+            ];
+        });
+
+        // Pagination 6 data per halaman.
         $perHalaman = 6;
         $total = $pengajuan->count();
-        $totalHalaman = max(1, (int) ceil($total / $perHalaman));
-        $halaman = min(max(1, (int) $request->query('page', 1)), $totalHalaman);
-        $baris = $pengajuan->forPage($halaman, $perHalaman)->values();
+
+        $totalHalaman = max(
+            1,
+            (int) ceil($total / $perHalaman)
+        );
+
+        $halaman = min(
+            max(1, (int) $request->query('page', 1)),
+            $totalHalaman
+        );
+
+        $baris = $pengajuan
+            ->forPage($halaman, $perHalaman)
+            ->values();
 
         return view('unit.dashboard', [
-            // TODO Backend: hitung dari database (jumlah permohonan unit per status)
             'ringkasan' => [
-                ['jumlah' => 8,  'label' => "Menunggu\nProses"],
-                ['jumlah' => 12, 'label' => "Permohonan\nSelesai"],
-                ['jumlah' => 3,  'label' => "Perlu\nDirevisi"],
-                ['jumlah' => 2,  'label' => "Permohonan\nDitolak"],
+                [
+                    'jumlah' => $menungguProses,
+                    'label' => "Menunggu\nProses",
+                ],
+                [
+                    'jumlah' => $selesai,
+                    'label' => "Permohonan\nSelesai",
+                ],
+                [
+                    'jumlah' => $revisi,
+                    'label' => "Perlu\nDirevisi",
+                ],
+                [
+                    'jumlah' => $ditolak,
+                    'label' => "Permohonan\nDitolak",
+                ],
             ],
-            'pengajuan'      => $baris,
-            'totalPengajuan' => $total,
-            'paginasi'       => [
-                'halaman'       => $halaman,
+
+            'pengajuan' => $baris,
+            'totalPengajuan' => (clone $queryDasar)->count(),
+
+            'paginasi' => [
+                'halaman' => $halaman,
                 'total_halaman' => $totalHalaman,
-                'dari'          => $total === 0 ? 0 : ($halaman - 1) * $perHalaman + 1,
-                'sampai'        => ($halaman - 1) * $perHalaman + $baris->count(),
-                'total'         => $total,
+                'dari' => $total === 0
+                    ? 0
+                    : (($halaman - 1) * $perHalaman) + 1,
+                'sampai' => (($halaman - 1) * $perHalaman)
+                    + $baris->count(),
+                'total' => $total,
             ],
-            'filter'         => ['q' => $q, 'status' => $status],
+
+            'filter' => [
+                'q' => $q,
+                'status' => $status,
+            ],
         ]);
     }
 }

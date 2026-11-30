@@ -177,33 +177,60 @@
                     </details>
 
                 </form>
-
+                
                 {{-- TOMBOL TAMBAH --}}
-                @if ($tampilTambah)
+@if ($tampilTambah)
 
-                    @if ($menuAktif === 'pengguna')
+    @if ($menuAktif === 'pengguna')
 
-                        <a
-                            href="{{ route('admin.pengguna.create') }}"
-                            class="flex h-[34px] items-center gap-1.5 rounded-lg bg-tosca-900 px-[18px] text-[14px] font-semibold text-white transition hover:bg-tosca-800"
-                        >
-                            <span class="text-[16px] leading-none">+</span>
-                            Tambah
-                        </a>
+        <a
+            href="{{ route('admin.pengguna.create') }}"
+            class="flex h-[34px] items-center gap-1.5 rounded-lg bg-tosca-900 px-[18px] text-[14px] font-semibold text-white transition hover:bg-tosca-800"
+        >
+            <span class="text-[16px] leading-none">+</span>
+            Tambah
+        </a>
 
-                    @else
+    @elseif ($menuAktif === 'mak')
 
-                        <button
-                            type="button"
-                            class="flex h-[34px] items-center gap-1.5 rounded-lg bg-tosca-900 px-[18px] text-[14px] font-semibold text-white transition hover:bg-tosca-800"
-                        >
-                            <span class="text-[16px] leading-none">+</span>
-                            Tambah
-                        </button>
+        <button
+            type="button"
+            data-tambah-detail-admin
+            data-store-url="{{ route('admin.mak.store') }}"
+            class="flex h-[34px] items-center gap-1.5 rounded-lg bg-tosca-900 px-[18px] text-[14px] font-semibold text-white transition hover:bg-tosca-800"
+        >
+            <span class="text-[16px] leading-none">+</span>
+            Tambah
+        </button>
 
-                    @endif
+    @elseif ($menuAktif === 'role')
 
-                @endif
+        <button
+            type="button"
+            data-tambah-detail-admin
+            data-store-url="{{ route('admin.role.store') }}"
+            class="flex h-[34px] items-center gap-1.5 rounded-lg bg-tosca-900 px-[18px] text-[14px] font-semibold text-white transition hover:bg-tosca-800"
+        >
+            <span class="text-[16px] leading-none">+</span>
+            Tambah
+        </button>
+
+    @elseif ($menuAktif === 'unit')
+
+        <button
+            type="button"
+            data-tambah-detail-admin
+            data-store-url="{{ route('admin.unit.store') }}"
+            data-label-simpan="Simpan Unit"
+            class="flex h-[34px] items-center gap-1.5 rounded-lg bg-tosca-900 px-[18px] text-[14px] font-semibold text-white transition hover:bg-tosca-800"
+        >
+            <span class="text-[16px] leading-none">+</span>
+            Tambah
+        </button>
+
+    @endif
+
+@endif
 
             </div>
 
@@ -266,9 +293,11 @@
                                                 {{ $nilai }}
                                             </p>
 
-                                            <p class="mt-0.5 text-[11px] leading-4 text-gray-400">
-                                                {{ $b['keterangan'] ?? 'Data contoh' }}
-                                            </p>
+                                            @if (isset($b['keterangan']) && $b['keterangan'] !== '')
+    <p class="mt-0.5 text-[11px] leading-4 text-gray-400">
+        {{ $b['keterangan'] }}
+    </p>
+@endif
 
                                         </td>
 
@@ -327,17 +356,33 @@
 
                                 @else
 
-                                    <button
-                                        type="button"
-                                        data-buka-detail-admin
-                                        data-detail="{{ json_encode($b, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG) }}"
-                                        @if ($menuAktif === 'pengguna')
-                                            data-update-url="{{ route('admin.pengguna.update', $b['id']) }}"
-                                        @endif
-                                        class="inline-flex h-[28px] w-[49px] items-center justify-center rounded-md bg-tosca-900 text-[11px] font-semibold text-white transition hover:bg-tosca-800"
-                                    >
-                                        Detail
-                                    </button>
+                                    
+<button
+    type="button"
+    data-buka-detail-admin
+    data-detail="{{ json_encode($b, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG) }}"
+
+    @if ($menuAktif === 'pengguna')
+    data-update-url="{{ route('admin.pengguna.update', $b['id']) }}"
+
+@elseif ($menuAktif === 'mak')
+    data-update-url="{{ route('admin.mak.update', $b['id']) }}"
+    data-delete-url="{{ route('admin.mak.destroy', $b['id']) }}"
+
+@elseif ($menuAktif === 'role')
+    data-update-url="{{ route('admin.role.update', $b['id']) }}"
+    data-delete-url="{{ route('admin.role.destroy', $b['id']) }}"
+
+@elseif ($menuAktif === 'unit')
+    data-update-url="{{ route('admin.unit.update', $b['id']) }}"
+    data-delete-url="{{ route('admin.unit.destroy', $b['id']) }}"
+@endif
+
+    class="inline-flex h-[28px] w-[49px] items-center justify-center rounded-md bg-tosca-900 text-[11px] font-semibold text-white transition hover:bg-tosca-800"
+>
+    Detail
+</button>
+
 
                                 @endif
 

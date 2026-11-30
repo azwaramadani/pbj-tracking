@@ -27,6 +27,7 @@ class User extends Authenticatable
         'Password',
         'Nama_lengkap',
         'Id_role',
+        'Id_unit',
         'Asal_unit',
         'NIP',
         'Status_user',
@@ -93,6 +94,15 @@ class User extends Authenticatable
             'Id_role'
         );
     }
+
+    public function unit(): BelongsTo
+{
+    return $this->belongsTo(
+        Unit::class,
+        'Id_unit',
+        'Id_unit'
+    );
+}
 
     // Relasi: Satu user dapat memiliki banyak penugasan sebagai PP.
 public function penugasanPP(): HasMany

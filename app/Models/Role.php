@@ -15,7 +15,7 @@ class Role extends Model
 
     public $incrementing = true;
 
-    public $timestamps = false;
+    public $timestamps = true;
 
     protected $fillable = [
         'Nama_role',

@@ -17,6 +17,12 @@
     id="{{ $id }}"
     data-modal-detail-admin
     data-mode="baca"
+    data-readonly="{{ $objek === 'Approval' ? 'true' : 'false' }}"
+    data-judul-detail="Detail {{ $objek }}"
+    data-judul-tambah="Tambah {{ $objek }}"
+    data-label-simpan="Simpan {{ $objek }}"
+    data-konfirmasi-hapus="Apakah Anda yakin ingin menghapus {{ strtolower($objek) }} ini?"
+    data-pesan-hapus-tidak-aktif="Fitur hapus {{ strtolower($objek) }} belum diaktifkan."
     class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/20"
     role="dialog"
     aria-modal="true"
@@ -42,7 +48,8 @@
             <div class="flex items-start justify-between border-b border-gray-100 px-6 pb-3 pt-5">
                 <div>
                     <h2
-                        id="{{ $id }}-judul"
+                       id="{{ $id }}-judul"
+                        data-judul-modal-detail-admin
                         class="text-[20px] font-bold leading-7"
                     >
                         Detail {{ $objek }}
@@ -160,35 +167,41 @@
 
             </div>
 
-            {{-- TOMBOL AKSI --}}
-            <div class="flex justify-end gap-3 border-t border-gray-100 px-6 py-4">
+            
+{{-- TOMBOL AKSI --}}
+<div class="flex justify-end gap-3 border-t border-gray-100 px-6 py-4">
 
-                <button
-                    type="button"
-                    data-tutup-detail-admin
-                    class="h-[38px] rounded-lg border border-gray-200 bg-white px-8 text-[13px] font-semibold text-gray-700 transition hover:bg-gray-50"
-                >
-                    Tutup
-                </button>
+    <button
+        type="button"
+        data-tutup-detail-admin
+        class="h-[38px] rounded-lg border border-gray-200 bg-white px-8 text-[13px] font-semibold text-gray-700 transition hover:bg-gray-50"
+    >
+        Tutup
+    </button>
 
-                <button
-                    type="button"
-                    data-hapus-detail-admin
-                    class="h-[38px] rounded-lg border border-gray-200 bg-white px-8 text-[13px] font-semibold text-gray-700 transition hover:border-[#f2b8b8] hover:bg-[#fff5f5] hover:text-[#d93a3a]"
-                >
-                    Hapus
-                </button>
+    @if ($objek !== 'Approval')
 
-                <button
-                    type="button"
-                    data-edit-detail-admin
-                    data-label-edit="Edit {{ $objek }}"
-                    class="h-[38px] rounded-lg bg-tosca-900 px-6 text-[13px] font-semibold text-white transition hover:bg-tosca-800"
-                >
-                    Edit {{ $objek }}
-                </button>
+        <button
+            type="button"
+            data-hapus-detail-admin
+            class="h-[38px] rounded-lg border border-gray-200 bg-white px-8 text-[13px] font-semibold text-gray-700 transition hover:border-[#f2b8b8] hover:bg-[#fff5f5] hover:text-[#d93a3a]"
+        >
+            Hapus
+        </button>
 
-            </div>
+        <button
+            type="button"
+            data-edit-detail-admin
+            data-label-edit="Edit {{ $objek }}"
+            class="h-[38px] rounded-lg bg-tosca-900 px-6 text-[13px] font-semibold text-white transition hover:bg-tosca-800"
+        >
+            Edit {{ $objek }}
+        </button>
+
+    @endif
+
+</div>
+
         </form>
 
     </div>
@@ -205,24 +218,27 @@
                     const tombolEdit = modal.querySelector('[data-edit-detail-admin]');
                     const tombolHapus = modal.querySelector('[data-hapus-detail-admin]');
                     const isianEdit = modal.querySelectorAll('[data-edit]');
+                    const judulModal = modal.querySelector('[data-judul-modal-detail-admin]');
 
                     // Mengatur mode baca dan edit.
                     const aturMode = (edit) => {
 
-                        modal.dataset.mode = edit ? 'edit' : 'baca';
+    modal.dataset.mode = edit ? 'edit' : 'baca';
 
-                        isianEdit.forEach((el) => {
-                            el.disabled = !edit;
-                        });
+    isianEdit.forEach((el) => {
+        el.disabled = !edit;
+    });
 
-                        tombolEdit.textContent = edit
-                            ? 'Simpan Perubahan'
-                            : tombolEdit.dataset.labelEdit;
+    if (tombolEdit) {
+        tombolEdit.textContent = edit
+            ? 'Simpan Perubahan'
+            : tombolEdit.dataset.labelEdit;
+    }
 
-                        if (edit && isianEdit.length) {
-                            isianEdit[0].focus();
-                        }
-                    };
+    if (edit && isianEdit.length) {
+        isianEdit[0].focus();
+    }
+};
 
                     // Membuka modal.
                     const buka = () => {
@@ -276,6 +292,12 @@
                             // Mengambil URL update dari tombol Detail.
                             form.action = tombol.dataset.updateUrl || '';
 
+                            modal.dataset.deleteUrl = tombol.dataset.deleteUrl || '';
+                            if (tombolHapus) {
+                            tombolHapus.hidden = modal.dataset.readonly === 'true';
+                    }
+                            judulModal.textContent = modal.dataset.judulDetail;
+
                             // Mengembalikan metode form ke PUT.
                             form.querySelector('[data-metode-detail-admin]').value = 'PUT';
 
@@ -286,6 +308,41 @@
                         });
 
                     });
+
+                    // Membuka modal untuk menambahkan MAK.
+// Membuka modal untuk menambahkan data.
+document.querySelectorAll('[data-tambah-detail-admin]').forEach((tombol) => {
+
+    tombol.addEventListener('click', () => {
+
+        // Kosongkan semua input.
+        modal.querySelectorAll('[data-isi]').forEach((el) => {
+            el.value = '';
+        });
+
+        // Atur form menjadi POST.
+        form.action = tombol.dataset.storeUrl;
+        form.querySelector('[data-metode-detail-admin]').value = 'POST';
+
+        // Atur judul modal.
+        judulModal.textContent = modal.dataset.judulTambah;
+
+        // Masuk ke mode input.
+        aturMode(true);
+
+        tombolEdit.textContent =
+            tombol.dataset.labelSimpan || modal.dataset.labelSimpan;
+
+        modal.dataset.deleteUrl = '';
+
+        // Sembunyikan tombol hapus saat menambah.
+        tombolHapus.hidden = true;
+
+        buka();
+
+    });
+
+});
 
                     // Tombol Tutup.
                     modal.querySelectorAll('[data-tutup-detail-admin]').forEach((el) => {
@@ -305,41 +362,58 @@
                     });
 
                     // Tombol Edit dan Simpan Perubahan.
-                    tombolEdit.addEventListener('click', () => {
+if (tombolEdit) {
 
-                        // Klik pertama: masuk mode edit.
-                        if (modal.dataset.mode !== 'edit') {
-                            aturMode(true);
-                            return;
-                        }
+    tombolEdit.addEventListener('click', () => {
 
-                        // Cegah pengiriman jika URL update belum tersedia.
-                        if (!form.getAttribute('action')) {
-                            alert('URL update belum dikonfigurasi.');
-                            return;
-                        }
+        if (modal.dataset.mode !== 'edit') {
+            aturMode(true);
+            return;
+        }
 
-                        // Klik kedua: kirim perubahan.
-                        form.requestSubmit();
+        if (!form.getAttribute('action')) {
+            alert('URL update belum dikonfigurasi.');
+            return;
+        }
 
-                    });
+        form.requestSubmit();
 
-                    // Tombol Hapus.
-                    tombolHapus.addEventListener('click', () => {
+    });
 
-                        // Jika URL tersedia, berarti modal sedang terhubung
-                        // dengan halaman Manajemen Pengguna.
-                        if (form.getAttribute('action')) {
-                            alert('Fitur hapus pengguna belum diaktifkan.');
-                            return;
-                        }
+}
 
-                        // Perilaku halaman dummy lainnya tetap dipertahankan.
-                        if (window.confirm('Hapus data ini?')) {
-                            tutup();
-                        }
+                   // Tombol Hapus.
+if (tombolHapus) {
 
-                    });
+    tombolHapus.addEventListener('click', () => {
+
+        const urlHapus = modal.dataset.deleteUrl;
+
+        if (urlHapus) {
+
+            if (!window.confirm(modal.dataset.konfirmasiHapus)) {
+                return;
+            }
+
+            form.action = urlHapus;
+            form.querySelector('[data-metode-detail-admin]').value = 'DELETE';
+
+            form.requestSubmit();
+            return;
+        }
+
+        if (form.getAttribute('action')) {
+            alert(modal.dataset.pesanHapusTidakAktif);
+            return;
+        }
+
+        if (window.confirm('Hapus data ini?')) {
+            tutup();
+        }
+
+    });
+
+}
 
                     // Tombol Escape.
                     document.addEventListener('keydown', (e) => {

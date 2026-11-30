@@ -5,6 +5,9 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\PenggunaController;
 use App\Support\Admin\DataAdmin;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Admin\MakController; 
+use App\Http\Controllers\Admin\RoleController;  
+use App\Http\Controllers\Admin\UnitController;
 
 /*
  * Rute role Super Admin.
@@ -40,6 +43,42 @@ Route::get('/pengguna', [DaftarController::class, 'index'])
     Route::delete('/pengguna/{id}', [PenggunaController::class, 'destroy'])
     ->whereNumber('id')
     ->name('pengguna.destroy');
+
+    // CRUD khusus Role & Hak Akses
+Route::post('/role', [RoleController::class, 'store'])
+    ->name('role.store');
+
+Route::put('/role/{id}', [RoleController::class, 'update'])
+    ->whereNumber('id')
+    ->name('role.update');
+
+Route::delete('/role/{id}', [RoleController::class, 'destroy'])
+    ->whereNumber('id')
+    ->name('role.destroy');
+
+    // CRUD khusus Mata Anggaran (MAK)
+Route::post('/mak', [MakController::class, 'store'])
+    ->name('mak.store');
+
+Route::put('/mak/{id}', [MakController::class, 'update'])
+    ->whereNumber('id')
+    ->name('mak.update');
+
+Route::delete('/mak/{id}', [MakController::class, 'destroy'])
+    ->whereNumber('id')
+    ->name('mak.destroy');
+
+    // CRUD khusus Unit / Fakultas
+Route::post('/unit', [UnitController::class, 'store'])
+    ->name('unit.store');
+
+Route::put('/unit/{id}', [UnitController::class, 'update'])
+    ->whereNumber('id')
+    ->name('unit.update');
+
+Route::delete('/unit/{id}', [UnitController::class, 'destroy'])
+    ->whereNumber('id')
+    ->name('unit.destroy');
 
     // 13 halaman daftar (MASTER DATA, TRANSAKSI, SISTEM) memakai satu controller dan satu view generik; yang berbeda hanya datanya
     foreach (DataAdmin::BAGIAN as $bagian) {

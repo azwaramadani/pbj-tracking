@@ -2,7 +2,7 @@
 
 @section('judul_halaman', 'Detail Permohonan')
 @section('menu_aktif', 'permohonan')
-@section('url_kembali', url()->previous(route('unit.permhonan.index')))
+@section('url_kembali', url()->previous(url('/unit/permohonan')))
 
 @section('konten')
 
@@ -86,6 +86,15 @@
             :penanggung-jawab="$permohonan['persetujuan']['wadir2']['penanggung_jawab']"
             :waktu="$permohonan['persetujuan']['wadir2']['waktu']" />
 
+
+        <!-- Kartu status PPK -->
+    <x-unit.kartu-persetujuan
+    :judul="$permohonan['persetujuan']['ppk']['judul']"
+    :subjudul="$permohonan['persetujuan']['ppk']['subjudul']"
+    :status="$permohonan['persetujuan']['ppk']['status']"
+    :penanggung-jawab="$permohonan['persetujuan']['ppk']['penanggung_jawab']"
+    :waktu="$permohonan['persetujuan']['ppk']['waktu']" />
+            
         <!-- Kartu status Perencanaan -->
         <x-unit.kartu-persetujuan
             :judul="$permohonan['persetujuan']['perencanaan']['judul']"
@@ -157,8 +166,12 @@
             class="h-10 rounded-lg bg-tosca-900 px-5 text-[14px] font-semibold text-white transition hover:bg-tosca-800">Lacak Pengajuan</button>
 
     <!-- "Revisi Pengajuan" menuju formulir revisi. TODO Backend: tampilkan hanya bila status mengizinkan revisi -->
-    <a href="{{ Route::has('unit.permohonan.revisi') ? route('unit.permohonan.revisi', $permohonan['id']) : '#' }}"
-       class="flex h-10 items-center rounded-lg border border-gray-200 bg-white px-5 text-[14px] font-semibold text-tosca-900 transition hover:bg-gray-50">Revisi Pengajuan</a>
+    @if (in_array($permohonan['status'] ?? '', ['Draft', 'Revisi', 'Ditolak'], true))
+    <a href="{{ route('unit.permohonan.revisi', $permohonan['id']) }}"
+       class="flex h-10 items-center rounded-lg border border-gray-200 bg-white px-5 text-[14px] font-semibold text-tosca-900 transition hover:bg-gray-50">
+        Revisi Pengajuan
+    </a>
+@endif
 </div>
 
 <!-- ===================== MODAL ALUR PERJALANAN PENGADAAN (disembunyikan secara default) ===================== -->
@@ -181,6 +194,7 @@
                 @foreach ($alur as $langkah)
                     @php
                         $kelasIkon = [
+                            'disetujui' => 'bg-[#22b35e]',
                             'selesai'  => 'bg-[#22b35e]',
                             'aktif'    => 'bg-[#2f7bf0]',
                             'menunggu' => 'bg-[#e5e7eb]',

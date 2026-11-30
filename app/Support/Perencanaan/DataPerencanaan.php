@@ -6,7 +6,7 @@ use Illuminate\Support\Collection;
 use App\Models\PengajuanSurat;
 use App\Models\Pengadaan;
 use App\Models\Mak;
-
+use Illuminate\Support\Facades\DB;
 /**
  * Sumber data contoh (dummy) untuk role Perencanaan.
  *
@@ -24,7 +24,7 @@ class DataPerencanaan
 public static function daftar(): Collection
 {
     return PengajuanSurat::with('pemohon')
-        ->where('Status_surat', '!=', 'Draft')
+        ->where('Status_surat', 'Disetujui Wadir 2 & PPK')
         ->orderByDesc('Id_pengajuan')
         ->get()
         ->map(function (PengajuanSurat $pengajuan) {
@@ -83,14 +83,14 @@ public static function daftar(): Collection
  * Satu permohonan lengkap untuk halaman Detail Permohonan;
  * null jika tidak ditemukan.
  */
+
 public static function cari(int $id): ?array
 {
     $pengajuan = PengajuanSurat::with([
         'pemohon',
         'dokumen',
-        'pengadaan.mak',
     ])
-        ->where('Status_surat', '!=', 'Draft')
+        ->where('Status_surat', 'Disetujui Wadir 2 & PPK')
         ->find($id);
 
     if ($pengajuan === null) {
@@ -104,7 +104,7 @@ public static function cari(int $id): ?array
         ?: $pengajuan->Asal_surat
         ?: '-';
 
-    // Membuat inisial dari nama pemohon
+    // Inisial pemohon
     $inisial = collect(
         preg_split('/\s+/', trim($namaPengaju))
     )
@@ -113,7 +113,7 @@ public static function cari(int $id): ?array
         ->take(2)
         ->implode('');
 
-    // Format nominal pengajuan
+    // Total estimasi anggaran pengajuan
     $totalAnggaran = is_numeric($pengajuan->Nominal_pengadaan)
         ? 'Rp ' . number_format(
             (float) $pengajuan->Nominal_pengadaan,
@@ -123,12 +123,11 @@ public static function cari(int $id): ?array
         )
         : '-';
 
-    // Mengambil dokumen dari disk public
+    // Lampiran dokumen
     $lampiran = $pengajuan->dokumen->map(function ($dokumen) {
         $disk = \Illuminate\Support\Facades\Storage::disk('public');
 
         $tersedia = $disk->exists($dokumen->File_path);
-
         $ukuran = '-';
 
         if ($tersedia) {
@@ -148,31 +147,62 @@ public static function cari(int $id): ?array
         ];
     })->values()->toArray();
 
-    // Status pengajuan mengikuti status yang digunakan dashboard
-    $status = match ($pengajuan->Status_surat) {
-        'Menunggu Persetujuan Awal' => 'diproses',
-        default => 'tinjauan',
-    };
+    // Status permohonan
+    $status = 'tinjauan';
 
-    // Data alokasi MAK hanya diambil dari paket pengadaan yang tersimpan.
-    // Struktur halaman saat ini masih mendukung satu alokasi.
-    $paket = $pengajuan->pengadaan->count() === 1
-        ? $pengajuan->pengadaan->first()
-        : null;
+    // Ambil semua alokasi MAK yang sudah disimpan.
+    // Data berasal dari alokasi_mak, bukan dari tabel pengadaan.
+    $alokasi = DB::table('alokasi_mak')
+        ->leftJoin(
+            'mak',
+            'alokasi_mak.Id_MAK',
+            '=',
+            'mak.Id_MAK'
+        )
+        ->where('alokasi_mak.Id_pengajuan', $pengajuan->Id_pengajuan)
+        ->orderBy('alokasi_mak.Urutan_alokasi')
+        ->get([
+            'alokasi_mak.Urutan_alokasi',
+            'alokasi_mak.Id_MAK',
+            'alokasi_mak.Nominal_alokasi',
+            'mak.Jenis_anggaran',
+            'mak.Kode_MAK',
+            'mak.Nama_MAK',
+        ])
+        ->map(function ($item) {
+            return [
+                'urutan' => $item->Urutan_alokasi,
+                'mak_id' => $item->Id_MAK,
+                'jenis_anggaran' => $item->Jenis_anggaran ?: '-',
+                'mata_anggaran' => $item->Kode_MAK
+                    ? $item->Kode_MAK . ' - ' . ($item->Nama_MAK ?: '-')
+                    : 'Belum dipilih',
+                'jumlah_alokasi' => number_format(
+                    (float) $item->Nominal_alokasi,
+                    0,
+                    ',',
+                    '.'
+                ),
+                'nominal' => (float) $item->Nominal_alokasi,
+            ];
+        })
+        ->values()
+        ->toArray();
+
+    // Hitung total seluruh alokasi
+    $totalAlokasi = array_sum(
+        array_column($alokasi, 'nominal')
+    );
+
+    // Data anggaran tunggal tetap disediakan untuk kompatibilitas
+    // dengan tampilan lama yang belum menggunakan perulangan.
+    $anggaranPertama = $alokasi[0] ?? null;
 
     $anggaran = [
-        'jenis_anggaran' => $paket?->mak?->Jenis_anggaran ?? '-',
-        'mata_anggaran' => $paket && $paket->mak
-            ? $paket->mak->Kode_MAK . ' - ' . $paket->mak->Nama_MAK
-            : '-',
-        'jumlah_alokasi' => $paket
-            ? number_format((float) $paket->Nominal_anggaran, 0, ',', '.')
-            : '-',
+        'jenis_anggaran' => $anggaranPertama['jenis_anggaran'] ?? '-',
+        'mata_anggaran' => $anggaranPertama['mata_anggaran'] ?? '-',
+        'jumlah_alokasi' => $anggaranPertama['jumlah_alokasi'] ?? '-',
     ];
-
-    // Memo harus berasal dari dokumen yang benar-benar tersimpan.
-    // Belum ada dokumen memo pada data pengajuan ini.
-    $memo = [];
 
     return [
         'id' => $pengajuan->Id_pengajuan,
@@ -192,10 +222,24 @@ public static function cari(int $id): ?array
             'inisial' => $inisial ?: '-',
         ],
 
+        // Semua baris alokasi MAK
+        'alokasi' => $alokasi,
+
+        // Total nominal seluruh alokasi
+        'total_alokasi' => number_format(
+            $totalAlokasi,
+            0,
+            ',',
+            '.'
+        ),
+
+        // Data kompatibilitas tampilan lama
         'anggaran' => $anggaran,
-        'memo' => $memo,
+
+        'memo' => [],
     ];
 }
+
 
 
     /** Opsi Mata Anggaran Kegiatan untuk halaman Split MAK; 'kategori' dipakai pada label dokumen turunan di diagram */
@@ -210,12 +254,14 @@ public static function opsiMak(): array
         ->whereNotNull('Nama_MAK')
         ->orderBy('Kode_MAK')
         ->get([
+            'Id_MAK',
             'Kode_MAK',
             'Nama_MAK',
             'Jenis_anggaran',
         ])
         ->map(function (Mak $mak) {
             return [
+                'id' => $mak->Id_MAK,
                 'kode' => $mak->Kode_MAK,
                 'label' => $mak->Kode_MAK . ' - ' . $mak->Nama_MAK,
                 'kategori' => $mak->Jenis_anggaran ?: '-',
@@ -229,10 +275,8 @@ public static function opsiMak(): array
     
 public static function split(int $id): ?array
 {
-    $pengajuan = PengajuanSurat::with([
-        'pengadaan.mak',
-    ])
-        ->where('Status_surat', '!=', 'Draft')
+    $pengajuan = PengajuanSurat::query()
+        ->where('Status_surat', 'Disetujui Wadir 2 & PPK')
         ->find($id);
 
     if ($pengajuan === null) {
@@ -249,24 +293,37 @@ public static function split(int $id): ?array
         default => 'diproses',
     };
 
-    $baris = $pengajuan->pengadaan
-        ->map(function (Pengadaan $paket) {
+    // Ambil rancangan alokasi yang sudah tersimpan.
+    $baris = DB::table('alokasi_mak')
+        ->leftJoin(
+            'mak',
+            'alokasi_mak.Id_MAK',
+            '=',
+            'mak.Id_MAK'
+        )
+        ->where('alokasi_mak.Id_pengajuan', $id)
+        ->orderBy('alokasi_mak.Urutan_alokasi')
+        ->get([
+            'alokasi_mak.Id_MAK',
+            'alokasi_mak.Nominal_alokasi',
+            'mak.Kode_MAK',
+        ])
+        ->map(function ($alokasi) {
             return [
-                'kode' => $paket->mak?->Kode_MAK ?? '',
-                'nominal' => (int) $paket->Nominal_anggaran,
+                'mak_id' => $alokasi->Id_MAK,
+                'kode' => $alokasi->Kode_MAK ?? '',
+                'nominal' => (int) $alokasi->Nominal_alokasi,
             ];
         })
         ->values()
         ->all();
-
-    $opsiMak = self::opsiMak();
 
     return [
         'id' => $pengajuan->Id_pengajuan,
         'status' => $status,
         'kode_induk' => $pengajuan->No_surat,
         'total' => $total,
-        'opsi_mak' => $opsiMak,
+        'opsi_mak' => self::opsiMak(),
         'baris' => $baris,
     ];
 }

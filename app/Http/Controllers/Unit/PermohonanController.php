@@ -96,15 +96,37 @@ public function index(Request $request)
    
 public function revisi(int $id)
 {
-    // Hanya pemilik pengajuan berstatus Draft yang boleh mengedit.
+    // Pemilik dapat mengedit Draft, Revisi, atau Ditolak.
     $pengajuan = PengajuanSurat::with('dokumen')
-        ->where('Id_user_pemohon', auth()->user()->Id_user)
-        ->where('Status_surat', 'Draft')
-        ->findOrFail($id);
+    ->where('Id_user_pemohon', auth()->user()->Id_user)
+    ->whereIn('Status_surat', ['Draft', 'Revisi', 'Ditolak'])
+    ->findOrFail($id);
 
     // Ambil dokumen lama berdasarkan kategori.
     $dokumenLama = $pengajuan->dokumen
         ->keyBy('Kategori_dokumen');
+
+    // Ambil catatan revisi atau penolakan dari approval versi saat ini.
+$approvalTerakhir = DB::table('riwayat_approval')
+    ->leftJoin(
+        'users',
+        'riwayat_approval.Id_user_approver',
+        '=',
+        'users.Id_user'
+    )
+    ->where('riwayat_approval.Id_pengajuan', $id)
+    ->where(
+        'riwayat_approval.Versi_pengajuan',
+        $pengajuan->Versi_pengajuan
+    )
+    ->whereIn('riwayat_approval.Tahapan_approval', ['Wadir 2', 'PPK'])
+    ->whereIn('riwayat_approval.Status_approval', ['Revisi', 'Ditolak'])
+    ->select(
+        'riwayat_approval.*',
+        'users.Nama_lengkap'
+    )
+    ->orderByDesc('riwayat_approval.Id_approval')
+    ->first();
 
     $permohonan = [
         'id' => $pengajuan->Id_pengajuan,
@@ -122,12 +144,17 @@ public function revisi(int $id)
 
         // Draft belum memiliki catatan permintaan revisi dari peninjau.
         'permintaan_perbaikan' => [
-            'diminta_oleh' => '-',
-            'peninjau' => '-',
-            'waktu' => '-',
-            'penanggung_jawab' => '-',
-            'catatan' => 'Pengajuan ini masih berstatus Draft dan dapat dilengkapi sebelum dikirim.',
-        ],
+        'diminta_oleh' => $approvalTerakhir->Nama_lengkap ?? '-',
+        'peninjau' => $approvalTerakhir->Tahapan_approval ?? '-',
+        'waktu' => $approvalTerakhir && $approvalTerakhir->Tanggal_approval
+        ? \Carbon\Carbon::parse($approvalTerakhir->Tanggal_approval)
+            ->format('d/m/Y H:i')
+        : '-',
+        'penanggung_jawab' => 'Unit Pemohon',
+        'catatan' => $approvalTerakhir->Catatan
+        ?? 'Pengajuan ini masih berstatus Draft dan dapat dilengkapi sebelum dikirim.',
+],
+
     ];
 
     return view('unit.permohonan.revisi', [
@@ -197,18 +224,25 @@ public function show(int $id)
     };
 
     // 4. Cari approval terakhir berdasarkan nama tahapan.
-    $approvalTerakhir = function ($kataKunci) use ($riwayatApproval) {
+    $versiAktif = (int) ($pengajuan->Versi_pengajuan ?? 1);
+
+    $approvalTerakhir = function ($kataKunci) use (
+    $riwayatApproval,
+    $versiAktif
+    ) {
         return $riwayatApproval
-            ->filter(function ($item) use ($kataKunci) {
-                return str_contains(
+        ->filter(function ($item) use ($kataKunci, $versiAktif) {
+            return (int) $item->Versi_pengajuan === $versiAktif
+                && str_contains(
                     mb_strtolower((string) $item->Tahapan_approval),
                     $kataKunci
                 );
-            })
-            ->last();
-    };
+        })
+         ->last();
+};
 
     $approvalWadir = $approvalTerakhir('wadir');
+    $approvalPpk = $approvalTerakhir('ppk');
     $approvalPerencanaan = $approvalTerakhir('perencanaan');
 
     // 5. Format nominal pengadaan.
@@ -258,6 +292,21 @@ public function show(int $id)
             : '-',
     ];
 
+    // Data kartu persetujuan PPK.
+$dataPpk = [
+    'judul' => 'Persetujuan PPK',
+    'subjudul' => 'Pemeriksaan dan persetujuan awal',
+    'status' => $approvalPpk
+        ? $ubahStatus($approvalPpk->Status_approval)
+        : 'menunggu',
+    'penanggung_jawab' => $approvalPpk->Nama_lengkap
+        ?? 'PPK',
+    'waktu' => $approvalPpk && $approvalPpk->Tanggal_approval
+        ? \Carbon\Carbon::parse($approvalPpk->Tanggal_approval)
+            ->format('d/m/Y H:i')
+        : '-',
+];
+
     // 9. Data kartu persetujuan Perencanaan.
     $dataPerencanaan = [
         'judul' => 'Pemeriksaan Perencanaan',
@@ -293,6 +342,7 @@ public function show(int $id)
     // 11. Susun data sesuai kebutuhan show.blade.php.
     $permohonan = [
         'id' => $pengajuan->Id_pengajuan,
+        'status' => $pengajuan->Status_surat,
         'no_surat' => $pengajuan->No_surat,
         'judul' => $pengajuan->Judul_surat,
         'nilai_anggaran' => $nominalFormat,
@@ -303,6 +353,7 @@ public function show(int $id)
 
         'persetujuan' => [
             'wadir2' => $dataWadir,
+            'ppk' => $dataPpk,
             'perencanaan' => $dataPerencanaan,
         ],
 
@@ -310,59 +361,82 @@ public function show(int $id)
     ];
 
     // 12. Tentukan status timeline.
-    $statusSurat = $pengajuan->Status_surat;
+    // 12. Tentukan status timeline.
+$statusSurat = $pengajuan->Status_surat;
 
-    $wadirState = $approvalWadir
-        ? $ubahStatus($approvalWadir->Status_approval)
-        : (
-            $statusSurat === 'Menunggu Persetujuan Awal'
-                ? 'aktif'
-                : 'menunggu'
-        );
+$wadirState = $approvalWadir
+    ? $ubahStatus($approvalWadir->Status_approval)
+    : (
+        $statusSurat === 'Menunggu Persetujuan Awal'
+            ? 'aktif'
+            : 'menunggu'
+    );
 
-    $perencanaanState = $approvalPerencanaan
-        ? $ubahStatus($approvalPerencanaan->Status_approval)
-        : (
-            $wadirState === 'disetujui'
-                ? 'aktif'
-                : 'menunggu'
-        );
+$ppkState = $approvalPpk
+    ? $ubahStatus($approvalPpk->Status_approval)
+    : (
+        $statusSurat === 'Menunggu Persetujuan Awal'
+            ? 'aktif'
+            : 'menunggu'
+    );
+
+// Perencanaan baru aktif setelah Wadir 2 dan PPK menyetujui.
+$persetujuanAwalLengkap = (
+    $wadirState === 'disetujui'
+    && $ppkState === 'disetujui'
+);
+
+$perencanaanState = $approvalPerencanaan
+    ? $ubahStatus($approvalPerencanaan->Status_approval)
+    : (
+        $persetujuanAwalLengkap
+            ? 'aktif'
+            : 'menunggu'
+    );
 
     // 13. Susun timeline tahap awal.
     $alur = [
-        [
-            'state' => $statusSurat === 'Draft' ? 'aktif' : 'selesai',
-            'nomor' => '01.',
-            'judul' => 'Pengajuan Permohonan',
-            'peran' => 'User Unit',
-            'bullet' => true,
-            'keterangan' => 'Unit mengisi dan mengirim surat permohonan pengadaan.',
-        ],
-        [
-            'state' => $wadirState,
-            'nomor' => '02.',
-            'judul' => 'Persetujuan Awal',
-            'peran' => 'Wadir 2',
-            'bullet' => true,
-            'keterangan' => 'Pemeriksaan dan persetujuan awal permohonan.',
-        ],
-        [
-            'state' => $perencanaanState,
-            'nomor' => '03.',
-            'judul' => 'Pemeriksaan Anggaran',
-            'peran' => 'Perencanaan',
-            'bullet' => true,
-            'keterangan' => 'Pemeriksaan anggaran dan penentuan MAK.',
-        ],
-        [
-            'state' => 'menunggu',
-            'nomor' => '04.',
-            'judul' => 'Proses Pengadaan',
-            'peran' => 'PPBJ',
-            'bullet' => true,
-            'keterangan' => 'Menunggu penyelesaian pemeriksaan perencanaan.',
-        ],
-    ];
+    [
+        'state' => $statusSurat === 'Draft' ? 'aktif' : 'selesai',
+        'nomor' => '01.',
+        'judul' => 'Pengajuan Permohonan',
+        'peran' => 'User Unit',
+        'bullet' => true,
+        'keterangan' => 'Unit mengisi dan mengirim surat permohonan pengadaan.',
+    ],
+    [
+        'state' => $wadirState,
+        'nomor' => '02.',
+        'judul' => 'Persetujuan Wadir 2',
+        'peran' => 'Wadir 2',
+        'bullet' => true,
+        'keterangan' => 'Pemeriksaan dan persetujuan awal permohonan.',
+    ],
+    [
+        'state' => $ppkState,
+        'nomor' => '03.',
+        'judul' => 'Persetujuan PPK',
+        'peran' => 'PPK',
+        'bullet' => true,
+        'keterangan' => 'Pemeriksaan dan persetujuan awal permohonan.',
+    ],
+    [
+        'state' => $perencanaanState,
+        'nomor' => '04.',
+        'judul' => 'Pemeriksaan Anggaran',
+        'peran' => 'Perencanaan',
+        'bullet' => true,
+        'keterangan' => 'Pemeriksaan anggaran dan penentuan MAK.',
+    ],
+    [
+        'state' => 'menunggu',
+        'nomor' => '05.',
+        'judul' => 'Proses Pengadaan',
+        'peran' => 'PPBJ',
+        'bullet' => true,
+        'keterangan' => 'Menunggu penyelesaian pemeriksaan perencanaan.',
+    ],
+];
 
     return view('unit.permohonan.show', [
         'permohonan' => $permohonan,
@@ -496,11 +570,13 @@ public function store(Request $request)
 
 public function update(Request $request, int $id)
 {
-    // Ambil hanya pengajuan milik pengguna yang login dan masih Draft.
-    $pengajuan = PengajuanSurat::with('dokumen')
-        ->where('Id_user_pemohon', auth()->user()->Id_user)
-        ->where('Status_surat', 'Draft')
-        ->findOrFail($id);
+    // Ambil pengajuan milik pengguna yang login.
+$pengajuan = PengajuanSurat::with('dokumen')
+    ->where('Id_user_pemohon', auth()->user()->Id_user)
+    ->whereIn('Status_surat', ['Draft', 'Revisi', 'Ditolak'])
+    ->findOrFail($id);
+
+    $statusSebelumnya = $pengajuan->Status_surat;
 
     $request->validate([
         'aksi' => ['required', Rule::in(['draf', 'kirim'])],
@@ -565,16 +641,37 @@ public function update(Request $request, int $id)
             &$fileLamaUntukDihapus
         ) {
             // Perbarui informasi pengajuan yang sudah ada.
-            $pengajuan->update([
-                'Tujuan_pengadaan' => $request->alasan_kebutuhan,
-                'Asal_surat' => $request->asal_unit,
-                'Judul_surat' => $request->judul_pengadaan,
-                'No_surat' => $request->nomor_surat,
-                'Nominal_pengadaan' => $request->nilai_anggaran,
-                'Status_surat' => $request->aksi === 'draf'
-                    ? 'Draft'
-                    : 'Menunggu Persetujuan Awal',
-            ]);
+           // Versi hanya bertambah ketika pengajuan Revisi/Ditolak dikirim ulang.
+$versiPengajuan = (int) ($pengajuan->Versi_pengajuan ?? 1);
+
+if (
+    $request->aksi === 'kirim' &&
+    in_array($statusSebelumnya, ['Revisi', 'Ditolak'], true)
+) {
+    $versiPengajuan++;
+}
+
+// Jika disimpan sebagai draf, pertahankan status Revisi/Ditolak.
+// Dengan begitu, pengajuan tetap bisa dilanjutkan.
+$statusBaru = $request->aksi === 'kirim'
+    ? 'Menunggu Persetujuan Awal'
+    : (
+        in_array($statusSebelumnya, ['Revisi', 'Ditolak'], true)
+            ? $statusSebelumnya
+            : 'Draft'
+    );
+
+// Perbarui informasi pengajuan.
+$pengajuan->update([
+    'Tujuan_pengadaan' => $request->alasan_kebutuhan,
+    'Asal_surat' => $request->asal_unit,
+    'Judul_surat' => $request->judul_pengadaan,
+    'No_surat' => $request->nomor_surat,
+    'Nominal_pengadaan' => $request->nilai_anggaran,
+    'Status_surat' => $statusBaru,
+]);
+$pengajuan->Versi_pengajuan = $versiPengajuan;
+$pengajuan->save();
 
             // Ganti dokumen hanya jika pengguna mengunggah file baru.
             foreach ($kategoriDokumen as $field => $kategori) {

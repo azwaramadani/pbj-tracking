@@ -7,6 +7,7 @@ use App\Http\Controllers\Ppbj\PembayaranController;
 use App\Http\Controllers\Ppbj\PengadaanController;
 use App\Http\Controllers\Ppbj\ProfilController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Ppbj\PaketPengadaanController;
 
 /*
  * Rute role PPBJ.
@@ -26,6 +27,9 @@ Route::prefix('ppbj')
 
     // Simpan pencatatan metode dan informasi pengadaan PPBJ.
     Route::post('/pengadaan/{id}', [PengadaanController::class, 'update'])->whereNumber('id')->name('pengadaan.update');
+
+    // Pembentukan paket pengadaan berdasarkan alokasi MAK.
+    Route::get('/paket', [PaketPengadaanController::class, 'index'])->name('paket.index');
 
     // Lihat Permohonan: memakai ulang tampilan Detail Permohonan (komponen ppk.tracking.tahap.memo) dengan layout PPBJ
     Route::get('/pengadaan/{id}/permohonan', [PengadaanController::class, 'permohonan'])->whereNumber('id')->name('permohonan.show');

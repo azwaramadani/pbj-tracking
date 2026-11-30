@@ -55,4 +55,13 @@ public function pengadaan(): HasMany
         'Id_pengajuan'
     );
 }
+// Relasi ke seluruh alokasi MAK dari pengajuan.
+public function alokasiMak(): HasMany
+{
+    return $this->hasMany(
+        AlokasiMak::class,
+        'Id_pengajuan',
+        'Id_pengajuan'
+    );
+}
 }

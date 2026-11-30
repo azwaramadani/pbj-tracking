@@ -32,4 +32,14 @@ class Mak extends Model
             'Id_MAK'
         );
     }
+
+    // Satu MAK dapat digunakan dalam banyak alokasi.
+    public function alokasiMak(): HasMany
+    {
+        return $this->hasMany(
+            AlokasiMak::class,
+            'Id_MAK',
+            'Id_MAK'
+        );
+    }
 }

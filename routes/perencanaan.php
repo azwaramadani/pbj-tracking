@@ -26,6 +26,9 @@ Route::prefix('perencanaan')
     // Split MAK: pembagian anggaran ke beberapa Mata Anggaran Kegiatan (dibuka dari tombol "Pembagian MAK")
     Route::get('/permohonan/{id}/split-mak', [SplitMakController::class, 'show'])->whereNumber('id')->name('split-mak.show');
 
+    // Menyimpan rancangan pembagian anggaran MAK
+    Route::post('/permohonan/{id}/split-mak', [SplitMakController::class, 'store'])->whereNumber('id')->name('split-mak.store');
+
     // Notifikasi (komponen x-notifikasi-panel dipakai bersama role lain) + aksi tandai dibaca
     Route::get('/notifikasi', [NotifikasiController::class, 'index'])->name('notifikasi.index');
     Route::post('/notifikasi/dibaca-semua', [NotifikasiController::class, 'tandaiSemuaDibaca'])->name('notifikasi.dibaca-semua');

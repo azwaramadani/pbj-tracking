@@ -87,7 +87,11 @@
                     </div>
 
                     <!-- Teks tahap: judul bernomor (biru bila aktif) + pelaku, lalu keterangan. Tahap selesai/berjalan berupa tautan ke detail tahap; tahap "Yang akan datang" bukan tautan -->
-                    @php $bisaDibuka = $tahap['state'] !== 'menunggu'; @endphp
+                    @php
+                        $bisaDibuka = $tahap['state'] !== 'menunggu'
+                        && ($layoutRole ?? 'ppk') !== 'admin';
+                    @endphp
+                    
                     <{{ $bisaDibuka ? 'a' : 'div' }}
                         @if ($bisaDibuka) href="{{ route($rutePerTahap ?? 'ppk.tracking.tahap', [$pengajuan['id'], $tahap['nomor']]) }}" @endif
                         class="block min-w-0 flex-1 px-2 py-[6px] {{ $loop->even ? 'bg-[#f5f7f8]' : '' }} {{ $bisaDibuka ? 'cursor-pointer transition hover:bg-[#eef5f6]' : '' }}">

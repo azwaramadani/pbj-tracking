@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use App\Models\Unit;
 
 class PenggunaController extends Controller
 {
@@ -17,11 +18,12 @@ class PenggunaController extends Controller
      * Form tambah pengguna.
      */
     public function create()
-    {
-        $roles = Role::orderBy('Id_role')->get();
+{
+    $roles = Role::orderBy('Id_role')->get();
+    $units = Unit::orderBy('Nama_unit')->get();
 
-        return view('admin.pengguna.create', compact('roles'));
-    }
+    return view('admin.pengguna.create', compact('roles', 'units'));
+}
 
     /**
      * Simpan pengguna baru.
@@ -32,7 +34,7 @@ class PenggunaController extends Controller
             'Nama_lengkap' => ['required', 'string', 'max:255'],
             'Email_user' => ['required', 'email', 'max:255', 'unique:users,Email_user'],
             'NIP' => ['required', 'string', 'max:30', 'unique:users,NIP'],
-            'Asal_unit' => ['nullable', 'string', 'max:255'],
+            'Id_unit' => ['nullable', 'exists:units,Id_unit'],
             'Id_role' => ['required', 'exists:roles,Id_role'],
             'Status_user' => ['required', Rule::in(['Aktif', 'Nonaktif'])],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
@@ -45,7 +47,7 @@ class PenggunaController extends Controller
                 $user->Nama_lengkap = $validated['Nama_lengkap'];
                 $user->Email_user = $validated['Email_user'];
                 $user->NIP = $validated['NIP'];
-                $user->Asal_unit = $validated['Asal_unit'] ?? null;
+                $user->Id_unit = $validated['Id_unit'] ?? null;
                 $user->Id_role = $validated['Id_role'];
                 $user->Status_user = $validated['Status_user'];
 
@@ -90,7 +92,7 @@ class PenggunaController extends Controller
                 'max:30',
                 Rule::unique('users', 'NIP')->ignore($user->Id_user, 'Id_user'),
             ],
-            'unit' => ['nullable', 'string', 'max:255'],
+            'Id_unit' => ['nullable', 'exists:units,Id_unit'],
             'role_id' => ['required', 'exists:roles,Id_role'],
             'status' => ['required', Rule::in(['Aktif', 'Nonaktif'])],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
@@ -101,7 +103,7 @@ class PenggunaController extends Controller
                 $user->Nama_lengkap = $validated['nama'];
                 $user->Email_user = $validated['email'];
                 $user->NIP = $validated['nip'];
-                $user->Asal_unit = $validated['unit'] ?? null;
+                $user->Id_unit = $validated['Id_unit'] ?? null;
                 $user->Id_role = $validated['role_id'];
                 $user->Status_user = $validated['status'];
 

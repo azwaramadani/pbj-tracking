@@ -31,8 +31,29 @@
     Field: mak_alokasi[] (kode MAK) dan nominal[] (angka dengan titik ribuan). Validasi di server: minimal 1 baris,
     nominal > 0, dan jumlah seluruh nominal HARUS sama dengan nilai asli permohonan. Server membuat dokumen turunan (-A, -B, dst.).
 --}}
-<form id="form-split" method="POST" action="" data-total="{{ $split['total'] }}" data-kode-induk="{{ $split['kode_induk'] }}" class="space-y-6">
-    @csrf
+<form
+    id="form-split"
+    method="POST"
+    action="{{ route('perencanaan.split-mak.store', $split['id']) }}"
+    data-total="{{ $split['total'] }}"
+    data-kode-induk="{{ $split['kode_induk'] }}"
+    class="space-y-6"
+>    @csrf
+    @if (session('success'))
+    <div class="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+        {{ session('success') }}
+    </div>
+@endif
+
+@if ($errors->any())
+    <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <ul class="list-disc space-y-1 pl-5">
+            @foreach ($errors->all() as $error)
+                <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+    </div>
+@endif
     <input type="hidden" name="permohonan_id" value="{{ $split['id'] }}">
 
     <!-- ===================== KARTU ATAS: TOTAL NILAI PERMOHONAN ASLI + STATUS + TOMBOL PECAH DANA ===================== -->
@@ -66,29 +87,29 @@
 <div id="baris-split" class="mt-4 space-y-3">
     @php
         $barisTampil = count($split['baris']) > 0
-            ? $split['baris']
-            : [['kode' => '', 'nominal' => 0]];
+    ? $split['baris']
+    : [['mak_id' => null, 'kode' => '', 'nominal' => 0]];
     @endphp
 
     @foreach ($barisTampil as $i => $baris)
-        <div data-baris class="grid grid-cols-1 gap-x-4 gap-y-2 md:grid-cols-[minmax(0,1fr)_422px]">
+                <div data-baris class="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
                 <label data-label-mak class="mb-[6px] block text-[12px] font-semibold text-gray-800">
                     MAK Alokasi {{ $i + 1 }}
                 </label>
 
                 <div class="relative">
-                    <select name="mak_alokasi[]" required
+                    <select name="mak_alokasi[]" 
                         class="h-10 w-full appearance-none rounded-lg border border-gray-200 bg-white pl-3 pr-9 text-[13px] text-gray-900 outline-none transition focus:border-tosca-600 focus:ring-2 focus:ring-tosca-600/20">
                         <option value="" data-kategori="Belum dipilih">Pilih MAK</option>
 
                         @foreach ($split['opsi_mak'] as $opsi)
-                            <option value="{{ $opsi['kode'] }}"
+                            <option value="{{ $opsi['id'] }}"
                                 data-kategori="{{ $opsi['kategori'] }}"
-                                @selected($opsi['kode'] === $baris['kode'])>
-                                {{ $opsi['label'] }}
-                            </option>
-                        @endforeach
+                                @selected((string) $opsi['id'] === (string) $baris['mak_id'])>
+                        {{ $opsi['label'] }}
+                    </option>
+                    @endforeach
                     </select>
 
                     <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-600"
@@ -142,16 +163,16 @@
             </label>
 
             <div class="relative">
-                <select name="mak_alokasi[]" required
+                <select name="mak_alokasi[]" 
                     class="h-10 w-full appearance-none rounded-lg border border-gray-200 bg-white pl-3 pr-9 text-[13px] text-gray-900 outline-none transition focus:border-tosca-600 focus:ring-2 focus:ring-tosca-600/20">
                     <option value="" data-kategori="Belum dipilih">Pilih MAK</option>
 
-                    @foreach ($split['opsi_mak'] as $opsi)
-                        <option value="{{ $opsi['kode'] }}"
-                            data-kategori="{{ $opsi['kategori'] }}">
-                            {{ $opsi['label'] }}
-                        </option>
-                    @endforeach
+                @foreach ($split['opsi_mak'] as $opsi)
+                  <option value="{{ $opsi['id'] }}"
+                    data-kategori="{{ $opsi['kategori'] }}">
+                      {{ $opsi['label'] }}
+                    </option>
+                @endforeach
                 </select>
             </div>
         </div>
@@ -186,9 +207,16 @@
         <!-- Bar validasi: hijau jika jumlah seluruh baris sama dengan nilai asli permohonan, merah jika berbeda -->
         <div class="mt-5 border-t border-gray-200 pt-5">
             <div id="bar-validasi" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-[13px] text-[13px] font-semibold" role="status">
-                <span class="flex items-center gap-2">
-                    <svg class="h-[17px] w-[17px] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                    <span id="pesan-validasi">Total pembagian sesuai dengan nilai asli permohonan</span>
+<span class="flex min-w-0 items-center gap-2"><svg width="17" height="17"
+    class="shrink-0"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    viewBox="0 0 24 24"
+    aria-hidden="true">
+    <path stroke-linecap="round" stroke-linejoin="round"
+        d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+</svg>                    <span id="pesan-validasi">Total pembagian sesuai dengan nilai asli permohonan</span>
                 </span>
                 <span id="total-validasi"></span>
             </div>
@@ -239,89 +267,184 @@
 
 @push('skrip')
 <script>
-    (function () {
-        const form = document.getElementById('form-split');
-        const wadah = document.getElementById('baris-split');
-        const diagram = document.getElementById('diagram-turunan');
-        const cetakan = document.getElementById('templat-turunan');
-        const bar = document.getElementById('bar-validasi');
-        const pesan = document.getElementById('pesan-validasi');
-        const totalTeks = document.getElementById('total-validasi');
-        const simpan = document.getElementById('tombol-simpan');
-        const totalAsli = Number(form.dataset.total);
-        const kodeInduk = form.dataset.kodeInduk;
+(function () {
+    const form = document.getElementById('form-split');
+    const wadah = document.getElementById('baris-split');
+    const diagram = document.getElementById('diagram-turunan');
+    const cetakan = document.getElementById('templat-turunan');
+    const templateBaris = document.getElementById('templat-baris-split');
 
-        const kelasSesuai = ['border-[#b9e8cc]', 'bg-[#e8f8ee]', 'text-[#1fa35c]'];
-        const kelasSelisih = ['border-[#f5c2c2]', 'bg-[#fef2f2]', 'text-[#e5484d]'];
+    const bar = document.getElementById('bar-validasi');
+    const pesan = document.getElementById('pesan-validasi');
+    const totalTeks = document.getElementById('total-validasi');
+    const simpan = document.getElementById('tombol-simpan');
 
-        const rupiah = (n) => 'Rp ' + n.toLocaleString('id-ID');
-        const angka = (el) => Number(el.value.replace(/\D/g, '')) || 0;
-        const semuaBaris = () => [...wadah.querySelectorAll('[data-baris]')];
+    const tombolTambah = document.getElementById('tombol-tambah');
+    const tombolPecah = document.getElementById('tombol-pecah');
 
-        // Hitung ulang nomor baris, total, bar validasi, tombol simpan, dan diagram turunan
-        
-function segarkan() {
-    const baris = semuaBaris();
-    let jumlah = 0;
-    let adaKosong = baris.length === 0;
+    const totalAsli = Number(form.dataset.total);
+    const kodeInduk = form.dataset.kodeInduk;
 
-    diagram.innerHTML = '';
+    const kelasSesuai = [
+        'border-[#b9e8cc]',
+        'bg-[#e8f8ee]',
+        'text-[#1fa35c]'
+    ];
 
-    baris.forEach((b, i) => {
-        b.querySelector('[data-label-mak]').textContent =
-            'MAK Alokasi ' + (i + 1);
+    const kelasSelisih = [
+        'border-[#f5c2c2]',
+        'bg-[#fef2f2]',
+        'text-[#e5484d]'
+    ];
 
-        b.querySelector('[data-hapus-baris]').disabled =
-            baris.length === 1;
+    const rupiah = (angka) =>
+        'Rp ' + angka.toLocaleString('id-ID');
 
-        const nominal = angka(b.querySelector('[name="nominal[]"]'));
-        const pilihanMak = b.querySelector('select').value;
+    const angka = (input) =>
+        Number(input.value.replace(/\D/g, '')) || 0;
 
-        jumlah += nominal;
+    const semuaBaris = () =>
+        [...wadah.querySelectorAll('[data-baris]')];
 
-        if (nominal <= 0 || !pilihanMak) {
-            adaKosong = true;
-        }
+    // Memperbarui seluruh tampilan dan validasi
+    function segarkan() {
+        const baris = semuaBaris();
 
-        const opsiTerpilih =
-            b.querySelector('select').selectedOptions[0];
+        let jumlah = 0;
+        let adaKosong = baris.length === 0;
 
-        const kategori =
-            opsiTerpilih?.dataset.kategori || 'Belum dipilih';
+        diagram.innerHTML = '';
 
-        const kotak =
-            cetakan.content.firstElementChild.cloneNode(true);
+        baris.forEach((b, i) => {
+            const select = b.querySelector('select');
+            const input = b.querySelector('[name="nominal[]"]');
 
-        kotak.querySelector('[data-judul]').textContent =
-            kodeInduk + '-' + String.fromCharCode(65 + i) +
-            ' (' + kategori + ')';
+            b.querySelector('[data-label-mak]').textContent =
+                'MAK Alokasi ' + (i + 1);
 
-        kotak.querySelector('[data-nilai]').textContent =
-            rupiah(nominal);
+            b.querySelector('[data-hapus-baris]').disabled =
+                baris.length === 1;
 
-        diagram.appendChild(kotak);
+           const nominal = angka(input);
+
+jumlah += nominal;
+
+if (nominal <= 0) {
+    adaKosong = true;
+}
+
+            const opsiTerpilih = select.selectedOptions[0];
+
+            const kategori =
+                opsiTerpilih?.dataset.kategori || 'Belum dipilih';
+
+            const kotak =
+                cetakan.content.firstElementChild.cloneNode(true);
+
+            kotak.querySelector('[data-judul]').textContent =
+                kodeInduk + '-' + String.fromCharCode(65 + i) +
+                ' (' + kategori + ')';
+
+            kotak.querySelector('[data-nilai]').textContent =
+                rupiah(nominal);
+
+            diagram.appendChild(kotak);
+        });
+
+        const sesuai =
+            jumlah === totalAsli &&
+            baris.length > 0 &&
+            !adaKosong;
+
+        bar.classList.remove(
+            ...kelasSesuai,
+            ...kelasSelisih
+        );
+
+        bar.classList.add(
+            ...(sesuai ? kelasSesuai : kelasSelisih)
+        );
+
+        pesan.textContent = sesuai
+            ? 'Total pembagian sesuai dengan nilai asli permohonan'
+            : 'Total pembagian belum sesuai dengan nilai asli permohonan';
+
+        totalTeks.textContent =
+            rupiah(jumlah) + ' / ' + rupiah(totalAsli);
+
+        simpan.disabled = !sesuai;
+
+        return sesuai;
+    }
+
+    // Tombol tambah baris pembagian
+    tombolTambah.addEventListener('click', function () {
+        const barisBaru =
+            templateBaris.content.firstElementChild.cloneNode(true);
+
+        wadah.appendChild(barisBaru);
+
+        segarkan();
+
+        barisBaru.querySelector('select').focus();
     });
 
-    const sesuai =
-        jumlah === totalAsli &&
-        baris.length > 0 &&
-        !adaKosong;
+    // Tombol hapus baris pembagian
+    wadah.addEventListener('click', function (event) {
+        const tombolHapus =
+            event.target.closest('[data-hapus-baris]');
 
-    bar.classList.remove(...kelasSesuai, ...kelasSelisih);
-    bar.classList.add(...(sesuai ? kelasSesuai : kelasSelisih));
+        if (!tombolHapus) {
+            return;
+        }
 
-    pesan.textContent = sesuai
-        ? 'Total pembagian sesuai dengan nilai asli permohonan'
-        : 'Total pembagian belum sesuai dengan nilai asli permohonan';
+        if (semuaBaris().length <= 1) {
+            return;
+        }
 
-    totalTeks.textContent =
-        rupiah(jumlah) + ' / ' + rupiah(totalAsli);
+        tombolHapus.closest('[data-baris]').remove();
 
-    simpan.disabled = !sesuai;
-}
+        segarkan();
+    });
+
+    // Perubahan nominal dan format angka otomatis
+    wadah.addEventListener('input', function (event) {
+        if (event.target.matches('[name="nominal[]"]')) {
+            const input = event.target;
+            const nilai = angka(input);
+
+            input.value = nilai > 0
+                ? nilai.toLocaleString('id-ID')
+                : '';
+
+            segarkan();
+        }
+    });
+
+    // Perubahan pilihan MAK
+    wadah.addEventListener('change', function (event) {
+        if (event.target.matches('select[name="mak_alokasi[]"]')) {
+            segarkan();
+        }
+    });
+
+    // Tombol pecah menjadi beberapa sumber dana
+    tombolPecah.addEventListener('click', function () {
+        document.getElementById('distribusi').scrollIntoView({
+            behavior: 'smooth',
+            block: 'center'
+        });
+
+        const pilihanPertama = wadah.querySelector('select');
+
+        if (pilihanPertama) {
+            pilihanPertama.focus();
+        }
+    });
+    // Jalankan validasi saat halaman pertama kali dibuka
     segarkan();
 
-    })();
+})();
 </script>
 @endpush
     
