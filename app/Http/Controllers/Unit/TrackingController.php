@@ -4,20 +4,37 @@ namespace App\Http\Controllers\Unit;
 
 use App\Http\Controllers\Controller;
 use App\Support\Unit\DataPermohonan;
+use Illuminate\Support\Facades\DB;
 
 class TrackingController extends Controller
 {
-    /**
-     * Tracking Permohonan.
-     * Tanpa parameter id, ditampilkan permohonan terbaru pengguna (sementara: pengajuan pertama pada data Dashboard).
-     */
     public function show(?int $id = null)
     {
-        $id ??= DataPermohonan::dashboard()->first()['id'];
+        $userId = auth()->user()->Id_user;
 
-        $tracking = DataPermohonan::tracking($id);
+        // Jika halaman tracking dibuka tanpa ID,
+        // ambil permohonan terbaru milik user login.
+        if ($id === null) {
+            $id = DB::table('pengajuan_surat')
+                ->where('Id_user_pemohon', $userId)
+                ->orderByDesc('Id_pengajuan')
+                ->value('Id_pengajuan');
+        }
 
-        abort_if($tracking === null, 404);
+        abort_if(
+            $id === null,
+            404,
+            'Belum ada permohonan yang dapat dilacak.'
+        );
+
+        $tracking = DataPermohonan::tracking((int) $id);
+
+        // Method tracking sudah membatasi data berdasarkan user login.
+        abort_if(
+            $tracking === null,
+            404,
+            'Permohonan tidak ditemukan.'
+        );
 
         return view('unit.tracking.show', $tracking);
     }

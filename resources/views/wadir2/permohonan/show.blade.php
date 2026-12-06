@@ -6,6 +6,12 @@
 
 @section('konten')
 
+@php
+    $bolehTentukanKeputusan =
+        ($permohonan['status_surat'] ?? '') === 'Menunggu Persetujuan Awal'
+        && empty($permohonan['keputusan_wadir2']);
+@endphp
+
 {{--
     Variabel dari Wadir2\PermohonanController@show:
       $permohonan : id, nomor_surat, unit_pengaju, judul, tujuan, total_anggaran, lampiran[], pengaju{nama,nip,inisial},
@@ -106,8 +112,19 @@
             <input id="catatan_revisi" name="catatan_revisi" type="text" readonly value="{{ $permohonan['catatan_revisi'] }}"
                    class="h-10 w-full cursor-default rounded-lg border border-gray-200 bg-[#f3f5f7] px-3 text-[13px] text-gray-700 outline-none">
 
-            <button type="button" data-buka-modal="modal-konfirmasi"
-                    class="mt-[26px] h-10 w-full rounded-lg bg-tosca-900 text-[14px] font-semibold text-white transition hover:bg-tosca-800">Tentukan Keputusan</button>
+            @if ($bolehTentukanKeputusan)
+    <button type="button" data-buka-modal="modal-konfirmasi"
+            class="mt-[26px] h-10 w-full rounded-lg bg-tosca-900 text-[14px] font-semibold text-white transition hover:bg-tosca-800">
+        Tentukan Keputusan
+    </button>
+@else
+    <div class="mt-5 rounded-lg border border-gray-200 bg-gray-50 p-3">
+        <p class="text-[12px] text-gray-500">Keputusan Wadir 2</p>
+        <p class="mt-1 text-[14px] font-bold text-gray-800">
+            {{ $permohonan['keputusan_wadir2'] ?? $permohonan['status_surat'] }}
+        </p>
+    </div>
+@endif
         </section>
 
         <!-- Kartu Keputusan Persetujuan (2): status persetujuan Perencanaan + tombol "Kirim Ke PPBJ" -->
@@ -125,22 +142,16 @@
                     kelas-kolom="grid-cols-[133px_1fr]" />
             </div>
 
-            @if ($prefixRute === 'wadir2')
-                {{--
-                    TODO Backend: isi action dengan route yang meneruskan permohonan ke PPBJ.
-                    Paket hanya boleh diteruskan setelah persetujuan Wadir 2 DAN Perencanaan selesai; validasi di sisi server.
-                --}}
-                <form method="POST" action="" class="mt-4">
-                    @csrf
-                    <input type="hidden" name="permohonan_id" value="{{ $permohonan['id'] }}">
-                    <button type="submit" class="h-10 w-full rounded-lg bg-tosca-900 text-[14px] font-semibold text-white transition hover:bg-tosca-800">Kirim Ke PPBJ</button>
-                </form>
-            @endif
         </section>
     </div>
 </div>
 
 <!-- Modal Konfirmasi Persetujuan (komponen bersama, disembunyikan secara default) -->
-<x-wadir2.konfirmasi-persetujuan :record-id="$permohonan['id']" field-name="permohonan_id" :action="route($prefixRute.'.permohonan.keputusan', $permohonan['id'])" />
+@if ($bolehTentukanKeputusan)
+    <x-wadir2.konfirmasi-persetujuan
+        :record-id="$permohonan['id']"
+        field-name="permohonan_id"
+        :action="route($prefixRute.'.permohonan.keputusan', $permohonan['id'])" />
+@endif
 
 @endsection

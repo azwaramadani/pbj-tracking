@@ -19,12 +19,13 @@
 @php
     /* Kolom tabel Dashboard PPBJ: No Surat, Jenis Pengadaan, Judul Pengadaan, Status, PIC Pengadaan (+ Aksi otomatis) */
     $kolom = [
-        ['label' => 'No Surat',         'tipe' => 'surat',  'kunci' => 'no_surat', 'lebar' => 'w-[290px]'],
-        ['label' => 'Jenis Pengadaan',  'tipe' => 'jenis',  'kunci' => 'jenis',    'lebar' => 'w-[150px]'],
-        ['label' => 'Judul Pengadaan',  'tipe' => 'teks',   'kunci' => 'judul'],
-        ['label' => 'Status',           'tipe' => 'status', 'kunci' => 'status',   'lebar' => 'w-[125px]'],
-        ['label' => 'PIC Pengadaan',    'tipe' => 'pic',    'kunci' => 'pic',      'lebar' => 'w-[185px]'],
-    ];
+    ['label' => 'No Surat',        'tipe' => 'surat',  'kunci' => 'no_surat', 'lebar' => 'w-[250px]'],
+    ['label' => 'Jenis Pengadaan', 'tipe' => 'jenis',  'kunci' => 'jenis',    'lebar' => 'w-[140px]'],
+    ['label' => 'Judul Pengadaan','tipe' => 'teks',   'kunci' => 'judul'],
+    ['label' => 'Status',          'tipe' => 'status', 'kunci' => 'status',   'lebar' => 'w-[120px]'],
+    ['label' => 'PP',              'tipe' => 'pic',    'kunci' => 'pp',       'lebar' => 'w-[160px]'],
+    ['label' => 'PPK',             'tipe' => 'pic',    'kunci' => 'ppk',      'lebar' => 'w-[160px]'],
+];
 
     /* Peta status => [label, kelas warna]: DIPROSES kuning, REVISI ungu, SELESAI hijau, TINJAUAN abu-abu */
     $pilStatus = [

@@ -126,87 +126,79 @@
 
         
 
-{{-- Baris 4: unggah tiga kategori dokumen --}}
-<div class="space-y-4">
+
+{{-- Baris 4: unggah satu dokumen Surat Permohonan --}}
+@php
+    $dokumenSurat = $data['dokumen']['surat_permohonan'] ?? null;
+@endphp
+
+<div class="space-y-3">
     <div>
-        <span class="{{ $kelasLabel }}">
-            Unggah Lampiran Pendukung (RAB, KAK, Spesifikasi)
-        </span>
+        <label for="surat_permohonan" class="{{ $kelasLabel }}">
+            Surat Permohonan *
+        </label>
         <p class="mt-1 text-xs text-gray-500">
-            Lampiran boleh belum lengkap saat menyimpan draf,
-            tetapi wajib lengkap saat mengirim permohonan.
+            Unggah satu file Surat Permohonan yang sudah memuat
+            rincian kebutuhan, spesifikasi barang, dan rencana anggaran biaya.
+            Format PDF, maksimal 10 MB.
         </p>
     </div>
 
-    @foreach ([
-        'rab' => 'Dokumen RAB',
-        'kak' => 'Dokumen KAK',
-        'spesifikasi' => 'Dokumen Spesifikasi',
-    ] as $field => $label)
-        <div class="space-y-2">
-            <label for="{{ $field }}" class="{{ $kelasLabel }}">
-                {{ $label }}
-            </label>
+    <label
+        id="zona-surat-permohonan"
+        for="surat_permohonan"
+        class="flex min-h-[120px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-5 text-center transition hover:border-blue-400 hover:bg-blue-50"
+    >
+        <svg
+            class="mb-2 h-8 w-8 text-gray-400"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+        >
+            <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.5"
+                d="M12 16V4m0 0L8 8m4-4 4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"
+            />
+        </svg>
 
-            <label
-                id="zona-{{ $field }}"
-                for="{{ $field }}"
-                class="flex min-h-[100px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-4 text-center transition hover:border-blue-400 hover:bg-blue-50"
-            >
-                <svg
-                    class="mb-2 h-7 w-7 text-gray-400"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="1.5"
-                        d="M12 16V4m0 0L8 8m4-4 4 4M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"
-                    />
-                </svg>
+        <span class="text-sm font-medium text-gray-700">
+            Klik atau tarik file PDF ke sini
+        </span>
 
-                <span class="text-sm font-medium text-gray-700">
-                    Klik atau tarik file ke sini
-                </span>
+        <span
+            id="nama-surat-permohonan"
+            class="mt-1 text-xs text-gray-500"
+        >
+            Belum ada file baru dipilih
+        </span>
 
-                <span
-                    id="nama-{{ $field }}"
-                    class="mt-1 text-xs text-gray-500"
-                >
-                    Belum ada file dipilih
-                </span>
+        <input
+            id="surat_permohonan"
+            name="surat_permohonan"
+            type="file"
+            accept=".pdf,application/pdf"
+            class="sr-only"
+        >
+    </label>
 
-                <input
-                    id="{{ $field }}"
-                    name="{{ $field }}"
-                    type="file"
-                    accept=".pdf,.xlsx,.zip"
-                    class="sr-only"
-                >
-                @if (!empty($data['dokumen'][$field]))
-    <p class="mt-2 text-xs text-green-700">
-        <span class="font-semibold">Dokumen tersimpan:</span>
-        {{ basename($data['dokumen'][$field]->File_path) }}
-    </p>
-@else
-    <p class="mt-2 text-xs text-gray-400">
-        Belum ada dokumen tersimpan.
-    </p>
-@endif
-            </label>
+    @if ($dokumenSurat)
+        <p class="text-xs text-green-700">
+            <span class="font-semibold">Dokumen tersimpan:</span>
+            {{ basename($dokumenSurat->File_path) }}
+        </p>
+    @else
+        <p class="text-xs text-gray-400">
+            Belum ada Surat Permohonan tersimpan.
+        </p>
+    @endif
 
-            @error($field)
-                <p class="text-sm text-red-600">{{ $message }}</p>
-            @enderror
-        </div>
-    @endforeach
-
-    <p class="text-xs text-gray-500">
-        Format PDF, XLSX, atau ZIP. Maksimal 10 MB per file.
-    </p>
+    @error('surat_permohonan')
+        <p class="text-sm text-red-600">{{ $message }}</p>
+    @enderror
 </div>
+
 
 
 
@@ -223,40 +215,43 @@
 
 @push('skrip')
 <script>
-    ['rab', 'kak', 'spesifikasi'].forEach(field => {
-        const zona = document.getElementById(`zona-${field}`);
-        const input = document.getElementById(field);
-        const nama = document.getElementById(`nama-${field}`);
 
-        if (!zona || !input || !nama) return;
+const zonaSurat = document.getElementById('zona-surat-permohonan');
+const inputSurat = document.getElementById('surat_permohonan');
+const namaSurat = document.getElementById('nama-surat-permohonan');
 
-        const tampilkanBerkas = () => {
-            nama.textContent = input.files.length
-                ? input.files[0].name
-                : 'Belum ada file dipilih';
-        };
+if (zonaSurat && inputSurat && namaSurat) {
+    const tampilkanNamaSurat = () => {
+        namaSurat.textContent = inputSurat.files.length
+            ? inputSurat.files[0].name
+            : 'Belum ada file baru dipilih';
+    };
 
-        input.addEventListener('change', tampilkanBerkas);
+    inputSurat.addEventListener('change', tampilkanNamaSurat);
 
-        ['dragenter', 'dragover'].forEach(eventName => {
-            zona.addEventListener(eventName, event => {
-                event.preventDefault();
-                zona.classList.add('border-blue-500', 'bg-blue-50');
-            });
-        });
-
-        ['dragleave', 'drop'].forEach(eventName => {
-            zona.addEventListener(eventName, event => {
-                event.preventDefault();
-                zona.classList.remove('border-blue-500', 'bg-blue-50');
-            });
-        });
-
-        zona.addEventListener('drop', event => {
-            input.files = event.dataTransfer.files;
-            tampilkanBerkas();
+    ['dragenter', 'dragover'].forEach(eventName => {
+        zonaSurat.addEventListener(eventName, event => {
+            event.preventDefault();
+            zonaSurat.classList.add('border-blue-500', 'bg-blue-50');
         });
     });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        zonaSurat.addEventListener(eventName, event => {
+            event.preventDefault();
+            zonaSurat.classList.remove('border-blue-500', 'bg-blue-50');
+        });
+    });
+
+    zonaSurat.addEventListener('drop', event => {
+        const files = event.dataTransfer.files;
+
+        if (files.length > 0) {
+            inputSurat.files = files;
+            tampilkanNamaSurat();
+        }
+    });
+}
 
     // Format otomatis nominal Rupiah.
 const inputNominal = document.getElementById('nilai_anggaran_display');

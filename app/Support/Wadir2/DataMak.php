@@ -2,79 +2,360 @@
 
 namespace App\Support\Wadir2;
 
+use App\Models\PengajuanSurat;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
-/**
- * Sumber data contoh (dummy) untuk fitur "Permohonan MAK" role Wadir 2.
- *
- * Status permohonan MAK hanya ada dua: "tinjau" (perlu aksi Wadir 2) dan "selesai" (memo sudah terbit).
- * Id 301-334. Id 301 dan 302 berstatus tinjau, id 303 berstatus selesai (persis seperti mockup).
- * Saat model Eloquent tersedia, ganti isi daftar() dan cari() dengan query permohonan beserta relasi pengaju, lampiran, memo, dan anggaran.
- */
 class DataMak
 {
-    /** Daftar permohonan MAK untuk tabel Dashboard Permohonan MAK (34 data) */
+    /**
+     * Menggabungkan keputusan Memo Wadir 2 dan Memo PPK.
+     *
+     * Prioritas:
+     * Ditolak > Revisi > Disetujui > Menunggu.
+     */
+    private static function statusGabungan(
+        ?string $statusWadir,
+        ?string $statusPpk
+    ): string {
+        if (
+            $statusWadir === 'Ditolak' ||
+            $statusPpk === 'Ditolak'
+        ) {
+            return 'ditolak';
+        }
+
+        if (
+            $statusWadir === 'Revisi' ||
+            $statusPpk === 'Revisi'
+        ) {
+            return 'revisi';
+        }
+
+        if (
+            $statusWadir === 'Disetujui' &&
+            $statusPpk === 'Disetujui'
+        ) {
+            return 'selesai';
+        }
+
+        if (
+            $statusWadir === 'Disetujui' ||
+            $statusPpk === 'Disetujui'
+        ) {
+            return 'menunggu_approve';
+        }
+
+        return 'tinjau';
+    }
+
+    /**
+     * Mengambil keputusan memo pada versi pengajuan aktif.
+     */
+    private static function keputusanMemo(
+        int $idPengajuan,
+        int $versi
+    ): Collection {
+        return DB::table('riwayat_approval')
+            ->where('Id_pengajuan', $idPengajuan)
+            ->where('Versi_pengajuan', $versi)
+            ->whereIn('Tahapan_approval', [
+                'Memo Wadir 2',
+                'Memo PPK',
+            ])
+            ->orderByDesc('Id_approval')
+            ->get();
+    }
+
+    /**
+     * Daftar pengajuan yang sudah disetujui pada tahap awal
+     * dan sudah memiliki alokasi MAK dari Perencanaan.
+     */
     public static function daftar(): Collection
     {
-        $unit = ['Fakultas Teknik', 'Fakultas Ekonomi', 'Fakultas Hukum', 'Fakultas MIPA', 'Biro Umum'];
-        $judul = ['Pengadaan Komputer Lab', 'Pengadaan Proyektor Kelas', 'Pengadaan Meja Kuliah', 'Pengadaan Perangkat Jaringan'];
+        $pengajuan = PengajuanSurat::query()
+            ->with([
+                'pemohon.unit',
+                'alokasiMak.mak',
+            ])
+            ->where(
+            'Status_surat',
+            'Disetujui Wadir 2 & PPK'
+            )
 
-        return collect(range(0, 33))->map(function (int $i) use ($unit, $judul) {
-            $id = 301 + $i;
-            // Tiga baris pertama sama seperti mockup; sisanya diberi variasi sederhana
-            $mockup = $i < 3;
+            ->whereHas('alokasiMak')
+            ->orderByDesc('Tanggal_surat')
+            ->get();
+
+        if ($pengajuan->isEmpty()) {
+            return collect();
+        }
+
+        $approval = DB::table('riwayat_approval')
+            ->whereIn(
+                'Id_pengajuan',
+                $pengajuan->pluck('Id_pengajuan')
+            )
+            ->whereIn('Tahapan_approval', [
+                'Memo Wadir 2',
+                'Memo PPK',
+            ])
+            ->orderByDesc('Id_approval')
+            ->get();
+
+        return $pengajuan->map(function ($item) use ($approval) {
+            $versi = (int) ($item->Versi_pengajuan ?? 1);
+
+            $keputusanWadir = $approval->first(function ($row) use ($item, $versi) {
+                return (int) $row->Id_pengajuan === (int) $item->Id_pengajuan
+                    && (int) ($row->Versi_pengajuan ?? 1) === $versi
+                    && $row->Tahapan_approval === 'Memo Wadir 2';
+            });
+
+            $keputusanPpk = $approval->first(function ($row) use ($item, $versi) {
+                return (int) $row->Id_pengajuan === (int) $item->Id_pengajuan
+                    && (int) ($row->Versi_pengajuan ?? 1) === $versi
+                    && $row->Tahapan_approval === 'Memo PPK';
+            });
+
+            $status = self::statusGabungan(
+                $keputusanWadir->Status_approval ?? null,
+                $keputusanPpk->Status_approval ?? null
+            );
 
             return [
-                'id'        => $id,
-                'no_surat'  => $mockup ? '021/SPK/PHB-JBT/X/2026' : sprintf('%03d/SPK/PHB-JBT/X/2026', 21 + $i),
-                'tgl_surat' => '10 Okt 2026',
-                'unit'      => $mockup ? 'Fakultas Teknik' : $unit[$i % count($unit)],
-                'judul'     => $mockup ? 'Pengadaan Komputer Lab' : $judul[$i % count($judul)],
-                'status'    => $i === 2 || ($i > 2 && $i % 3 === 0) ? 'selesai' : 'tinjau',
-                'tgl_kirim' => '14 Feb 2026',
+                'id' => $item->Id_pengajuan,
+                'no_surat' => $item->No_surat ?? '-',
+                'tgl_surat' => $item->Tanggal_surat
+                    ? $item->Tanggal_surat->format('d M Y')
+                    : '-',
+                'unit' => $item->pemohon?->unit?->Nama_unit
+                    ?? $item->pemohon?->Asal_unit
+                    ?? '-',
+                'judul' => $item->Judul_surat ?? '-',
+                'status' => $status,
+                'tgl_kirim' => $item->Tanggal_surat
+                    ? $item->Tanggal_surat->format('d M Y')
+                    : '-',
             ];
         });
     }
 
-    /** Satu permohonan MAK lengkap untuk halaman Detail Permohonan MAK; null jika tidak ditemukan */
+    /**
+     * Detail pengajuan MAK.
+     */
     public static function cari(int $id): ?array
     {
-        $dasar = self::daftar()->firstWhere('id', $id);
+        $item = PengajuanSurat::query()
+            ->with([
+                'pemohon.unit',
+                'alokasiMak.mak',
+                'dokumen',
+            ])
+            ->where(
+             'Status_surat',
+             'Disetujui Wadir 2 & PPK'
+            )
+            ->whereHas('alokasiMak')
+            ->find($id);
 
-        if ($dasar === null) {
+        if (!$item) {
             return null;
         }
 
-        $selesai = $dasar['status'] === 'selesai';
+        $versi = (int) ($item->Versi_pengajuan ?? 1);
+
+        $approval = self::keputusanMemo($id, $versi);
+
+        $approvalWadir = $approval->firstWhere(
+            'Tahapan_approval',
+            'Memo Wadir 2'
+        );
+
+        $approvalPpk = $approval->firstWhere(
+            'Tahapan_approval',
+            'Memo PPK'
+        );
+
+        $status = self::statusGabungan(
+            $approvalWadir->Status_approval ?? null,
+            $approvalPpk->Status_approval ?? null
+        );
+
+        // Hanya dokumen dari versi pengajuan aktif yang ditampilkan.
+// Dokumen terbaru diprioritaskan.
+$dokumenAktif = $item->dokumen
+    ->filter(fn ($dokumen) =>
+        (int) ($dokumen->Versi_pengajuan ?? 1) === $versi
+    )
+    ->sortByDesc('Id_dokumen')
+    ->values();
+
+$dokumenWadir = $dokumenAktif->firstWhere(
+    'Kategori_dokumen',
+    'Memo Wadir 2'
+);
+
+$dokumenPpk = $dokumenAktif->firstWhere(
+    'Kategori_dokumen',
+    'Memo PPK'
+);
+
+        // Lampiran pengajuan selain dokumen memo.
+        $lampiran = $dokumenAktif
+            ->reject(fn ($dokumen) => in_array(
+                $dokumen->Kategori_dokumen,
+                ['Memo Wadir 2', 'Memo PPK']
+            ))
+            ->map(fn ($dokumen) => [
+                'id' => $dokumen->Id_dokumen,
+                'nama' => basename($dokumen->File_path),
+                'ukuran' => self::ukuranFile($dokumen->File_path),
+                'kategori' => $dokumen->Kategori_dokumen,
+                'path' => $dokumen->File_path,
+            ])
+            ->values()
+            ->all();
+
+        $alokasi = $item->alokasiMak;
+
+        $daftarMak = $alokasi->map(function ($baris) {
+    return [
+        'kode' => $baris->mak?->Kode_MAK ?? '-',
+        'nama' => $baris->mak?->Nama_MAK ?? 'MAK tidak ditemukan',
+        'nominal' => (float) $baris->Nominal_alokasi,
+        'nominal_format' => number_format(
+            (float) $baris->Nominal_alokasi,
+            0,
+            ',',
+            '.'
+        ),
+    ];
+});
+
+        $totalAlokasi = $alokasi->sum('Nominal_alokasi');
 
         return [
-            'id'             => $dasar['id'],
-            'status'         => $dasar['status'],
-            // Isi Informasi Pengadaan dan Lampiran sama seperti mockup untuk semua permohonan contoh
-            'nomor_surat'    => '920/UN25.3.1/PBJ/2026',
-            'unit_pengaju'   => 'Fakultas Teknik - Jurusan Informatika',
-            'judul'          => 'Pengadaan Lab Komputer AI Dasar (Kapasitas 30 Unit PC)',
-            'tujuan'         => 'Memfasilitasi mata kuliah praktikum Kecerdasan Buatan dan Pembelajaran Mesin yang memiliki peningkatan jumlah mahasiswa di semester ganjil ini. Alat yang ada saat ini spesifikasinya kurang mumpuni untuk komputasi model AI.',
-            'total_anggaran' => 'Rp 450.000.000,00',
-            'lampiran'       => [
-                ['nama' => 'Surat_Permohonan_FT_AI.pdf',           'ukuran' => '1.2 MB'],
-                ['nama' => 'Rincian_Anggaran_Biaya_Komputer.xlsx', 'ukuran' => '485 KB'],
-                ['nama' => 'Spesifikasi_Teknis_Komputer_Lab.pdf',  'ukuran' => '2.4 MB'],
+            'id' => $item->Id_pengajuan,
+            'versi' => $versi,
+            'status' => $status,
+            'nomor_surat' => $item->No_surat ?? '-',
+            'unit_pengaju' => $item->pemohon?->unit?->Nama_unit
+                ?? $item->pemohon?->Asal_unit
+                ?? '-',
+            'judul' => $item->Judul_surat ?? '-',
+            'tujuan' => $item->Tujuan_pengadaan ?? '-',
+            'total_anggaran' => self::formatRupiah(
+    filled($item->Nominal_pengadaan)
+        ? $item->Nominal_pengadaan
+        : $totalAlokasi
+),
+            'lampiran' => $lampiran,
+            'pengaju' => [
+                'nama' => $item->pemohon?->Nama_lengkap ?? '-',
+                'nip' => $item->pemohon?->NIP ?? '-',
+                'inisial' => self::inisial(
+                    $item->pemohon?->Nama_lengkap
+                ),
             ],
-            'pengaju'        => ['nama' => 'Rian Hidayat, S.T.', 'nip' => '198904122020121002', 'inisial' => 'RH'],
-            'anggaran'       => [
-                'mata_anggaran'  => '02.01.04.12.001 - Belanja Modal Komputer Lab',
-                'jumlah_alokasi' => '120.000.000',
+            'anggaran' => [
+            'daftar' => $daftarMak->values()->all(),
+            'jumlah_alokasi' => number_format(
+            (float) $totalAlokasi,
+            0,
+            ',',
+            '.'
+        ),
+],
+            'memo' => $dokumenWadir ? [
+                'nama' => basename($dokumenWadir->File_path),
+                'ukuran' => self::ukuranFile($dokumenWadir->File_path),
+                'path' => $dokumenWadir->File_path,
+            ] : null,
+            'memo_ppk' => $dokumenPpk ? [
+                'nama' => basename($dokumenPpk->File_path),
+                'ukuran' => self::ukuranFile($dokumenPpk->File_path),
+                'path' => $dokumenPpk->File_path,
+            ] : null,
+            'wadir' => [
+                'judul' => 'Wadir 2',
+                'subjudul' => 'Persetujuan Memo',
+                'status' => self::statusKeputusan(
+                    $approvalWadir->Status_approval ?? null
+                ),
+
+                'penanggung_jawab' => '-',
+                'waktu' => $approvalWadir?->Tanggal_approval
+                    ? date(
+                        'd F Y',
+                        strtotime($approvalWadir->Tanggal_approval)
+                 )
+                : 'Belum memberikan keputusan',
             ],
-            // Memo hanya ada setelah Wadir 2 menerbitkannya (status selesai)
-            'memo'           => $selesai ? ['nama' => 'Memo_Peretujuan.pdf', 'ukuran' => '1.2 MB'] : null,
-            'ppk'            => [
-                'judul'            => 'PPK',
-                'subjudul'         => 'Unit Perencanaan & IT',
-                'status'           => $selesai ? 'disetujui' : 'menunggu',
-                'penanggung_jawab' => 'Dr. Ir. H. Hermawan',
-                'waktu'            => $selesai ? '15 Februari 2026' : 'Belum disetujui',
+            'ppk' => [
+                'judul' => 'PPK',
+                'subjudul' => 'Persetujuan Memo',
+                'status' => self::statusKeputusan(
+                    $approvalPpk->Status_approval ?? null
+                ),
+                'penanggung_jawab' => '-',
+                'waktu' => $approvalPpk?->Tanggal_approval
+                    ? date(
+                        'd F Y',
+                        strtotime($approvalPpk->Tanggal_approval)
+                    )
+                    : 'Belum memberikan keputusan',
             ],
         ];
+    }
+
+    private static function statusKeputusan(?string $status): string
+    {
+        return match ($status) {
+            'Disetujui' => 'disetujui',
+            'Revisi' => 'revisi',
+            'Ditolak' => 'ditolak',
+            default => 'menunggu',
+        };
+    }
+
+    private static function formatRupiah($nominal): string
+    {
+        $angka = (float) preg_replace(
+            '/\D/',
+            '',
+            (string) $nominal
+        );
+
+        return 'Rp ' . number_format($angka, 0, ',', '.') . ',00';
+    }
+
+    private static function ukuranFile(?string $path): string
+    {
+        if (!$path || !Storage::disk('public')->exists($path)) {
+            return '-';
+        }
+
+        $bytes = Storage::disk('public')->size($path);
+
+        if ($bytes >= 1048576) {
+            return number_format($bytes / 1048576, 2) . ' MB';
+        }
+
+        return number_format($bytes / 1024, 0) . ' KB';
+    }
+
+    private static function inisial(?string $nama): string
+    {
+        if (!$nama) {
+            return '-';
+        }
+
+        return collect(explode(' ', $nama))
+            ->filter()
+            ->take(2)
+            ->map(fn ($kata) => strtoupper(substr($kata, 0, 1)))
+            ->implode('');
     }
 }

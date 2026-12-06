@@ -19,10 +19,11 @@ class AlokasiMak extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'Id_pengajuan',
-        'Id_MAK',
-        'Urutan_alokasi',
-        'Nominal_alokasi',
+    'Id_pengajuan',
+    'Id_MAK',
+    'Urutan_alokasi',
+    'Nominal_alokasi',
+    'Versi_pengajuan',
     ];
 
     protected $casts = [

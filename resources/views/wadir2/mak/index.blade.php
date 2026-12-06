@@ -6,20 +6,49 @@
 @section('konten')
 
 {{--
-    Dashboard Permohonan MAK (Wadir 2) - kartu ringkasan + tabel "Daftar Permohonan".
+    Dashboard Permohonan MAK (Wadir 2).
+
     Variabel dari Wadir2\MakController@index:
-      $ringkasan       : 4 kartu statistik, tiap item ['jumlah' => int, 'label' => string] (baris baru "\n" = pemisah baris teks)
-      $permohonan      : permohonan pada halaman ini; tiap item memuat id, no_surat, tgl_surat, unit, judul, status (tinjau|selesai), tgl_kirim
-      $totalPermohonan : angka pada pil "Total: n Permohonan"
-      $paginasi        : halaman (aktif), total_halaman, dari, sampai, total
-      $filter          : nilai pencarian (q) dan filter status yang sedang aktif
+      $ringkasan       : 5 kartu statistik berdasarkan status permohonan.
+      $permohonan      : daftar permohonan pada halaman aktif.
+      $totalPermohonan : jumlah permohonan sesuai hasil filter.
+      $paginasi        : informasi halaman, total halaman, dan jumlah data.
+      $filter          : nilai pencarian dan filter status aktif.
+
+    Status permohonan:
+      tinjau            = Menunggu Tinjauan
+      menunggu_approve  = Menunggu Approve
+      selesai           = Disetujui
+      revisi            = Perlu Revisi
+      ditolak           = Ditolak
 --}}
 
 @php
-    /* Peta status => [label di tabel, kelas warna pil]. Hanya dua status: TINJAU (kuning) dan SELESAI (hijau) */
+    /*
+     * Peta status => [label tabel, kelas warna].
+     * Status mengikuti hasil penggabungan keputusan Wadir 2 dan PPK.
+     */
     $pilStatus = [
-        'tinjau'  => ['TINJAU', 'bg-[#fef3c7] text-[#f0a30a]'],
-        'selesai' => ['SELESAI', 'bg-[#d9f5e5] text-[#1fa35c]'],
+        'tinjau' => [
+            'MENUNGGU TINJAUAN',
+            'bg-[#fef3c7] text-[#f0a30a]'
+        ],
+        'menunggu_approve' => [
+            'MENUNGGU APPROVE',
+            'bg-[#dbeafe] text-[#2563eb]'
+        ],
+        'selesai' => [
+            'DISETUJUI',
+            'bg-[#d9f5e5] text-[#1fa35c]'
+        ],
+        'revisi' => [
+            'PERLU REVISI',
+            'bg-[#ffedd5] text-[#ea580c]'
+        ],
+        'ditolak' => [
+            'DITOLAK',
+            'bg-[#fee2e2] text-[#dc2626]'
+        ],
     ];
 @endphp
 
@@ -27,7 +56,7 @@
 <div class="xl:pr-4">
 
 <!-- ===================== GRID KARTU RINGKASAN (4 kolom, masing-masing berisi angka besar + label) ===================== -->
-<section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+<section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
     @foreach ($ringkasan as $kartu)
         <!-- Satu kartu statistik: angka di kiri, label di tengah-kanan, hiasan gelombang di pojok kanan bawah -->
         <div class="relative grid h-[104px] grid-cols-[132px_1fr] overflow-hidden rounded-xl border border-gray-100 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
@@ -140,9 +169,11 @@
                         <!-- Kolom 3: judul pengadaan -->
                         <td class="truncate pr-4" title="{{ $baris['judul'] }}">{{ $baris['judul'] }}</td>
 
-                        <!-- Kolom 4: pil status; hanya TINJAU (kuning) atau SELESAI (hijau) -->
+                        <!-- Kolom 4: status gabungan keputusan Wadir 2 dan PPK -->
                         <td>
-                            <span class="inline-flex h-[25px] w-[88px] items-center justify-center rounded-md text-[12px] font-bold {{ $kelasPil }}">{{ $labelPil }}</span>
+                            <span class="inline-flex min-h-[25px] min-w-[88px] max-w-[125px] items-center justify-center rounded-md px-2 py-1 text-center text-[10px] font-bold leading-tight {{ $kelasPil }}">
+                            {{ $labelPil }}
+                        </span>
                         </td>
 
                         <!-- Kolom 5: tanggal permohonan -->

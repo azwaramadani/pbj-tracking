@@ -25,6 +25,7 @@
 @php
     $hanyaBaca = $pengadaan['status'] === 'tinjauan';
     $revisi = $pengadaan['status'] === 'revisi';
+    $jumlahTerminForm = old('jumlah_termin', $pengadaan['jumlah_termin']);
 
     $kelasIsian = 'h-[44px] w-full rounded-lg border border-gray-200 bg-white px-3 text-[13px] text-gray-900 outline-none transition focus:border-tosca-600 focus:ring-2 focus:ring-tosca-600/20 read-only:cursor-default read-only:bg-[#f6f8fa]';
 @endphp
@@ -74,7 +75,9 @@
     Pada status "tinjauan" tidak ada form: halaman hanya menampilkan data tersimpan.
 --}}
 @unless ($hanyaBaca)
-<form method="POST" action="" enctype="multipart/form-data">
+<form method="POST"
+      action="{{ route('ppbj.pengadaan.update', $pengadaan['id']) }}"
+      enctype="multipart/form-data">
     @csrf
     <input type="hidden" name="pengadaan_id" value="{{ $pengadaan['id'] }}">
 @endunless
@@ -149,6 +152,86 @@
                 <input id="anggaran_akhir" name="anggaran_akhir" type="text" inputmode="numeric" value="{{ $pengadaan['anggaran_akhir'] }}" @readonly($hanyaBaca) class="{{ $kelasIsian }}">
             </div>
 
+            <!-- Jumlah dan Nominal Termin -->
+<div class="md:col-span-2">
+    <label for="jumlah_termin"
+           class="mb-2 block text-[12px] font-medium leading-4 text-gray-800">
+        Jumlah Termin *
+    </label>
+
+    @if ($hanyaBaca)
+        <input type="text"
+               readonly
+               value="{{ $pengadaan['jumlah_termin'] }} Termin"
+               class="{{ $kelasIsian }}">
+    @else
+        <select id="jumlah_termin"
+                name="jumlah_termin"
+                required
+                class="{{ $kelasIsian }}">
+            <option value="1" @selected((string) $jumlahTerminForm === '1')>
+                1 Termin
+            </option>
+            <option value="2" @selected((string) $jumlahTerminForm === '2')>
+                2 Termin
+            </option>
+        </select>
+    @endif
+
+    @error('jumlah_termin')
+        <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+    @enderror
+</div>
+
+<div class="md:col-span-2 grid grid-cols-1 gap-4 md:grid-cols-2">
+
+    <!-- Nominal Termin 1 -->
+    <div>
+        <label for="nominal_termin_1"
+               class="mb-2 block text-[12px] font-medium leading-4 text-gray-800">
+            Nominal Termin 1 *
+        </label>
+
+        <input id="nominal_termin_1"
+               name="nominal_termin[1]"
+               type="number"
+               min="0.01"
+               step="0.01"
+               required
+               value="{{ old('nominal_termin.1', $pengadaan['nominal_termin_1']) }}"
+               @readonly($hanyaBaca)
+               class="{{ $kelasIsian }}">
+
+        @error('nominal_termin.1')
+            <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+        @enderror
+    </div>
+
+    <!-- Nominal Termin 2 -->
+    <div id="kolom_termin_2"
+     @if ((string) $jumlahTerminForm !== '2' && !$hanyaBaca) hidden @endif>
+
+        <label for="nominal_termin_2"
+               class="mb-2 block text-[12px] font-medium leading-4 text-gray-800">
+            Nominal Termin 2 *
+        </label>
+
+        <input id="nominal_termin_2"
+               name="nominal_termin[2]"
+               type="number"
+               min="0.01"
+               step="0.01"
+               value="{{ old('nominal_termin.2', $pengadaan['nominal_termin_2']) }}"
+               @readonly($hanyaBaca)
+               class="{{ $kelasIsian }}">
+
+        @error('nominal_termin.2')
+            <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+        @enderror
+    </div>
+
+</div>
+
             <div>
                 <label for="vendor" class="mb-2 block text-[12px] font-medium leading-4 text-gray-800">Vendor *</label>
                 <input id="vendor" name="vendor" type="text" required value="{{ $pengadaan['vendor'] }}" @readonly($hanyaBaca) class="{{ $kelasIsian }}">
@@ -174,4 +257,25 @@
 </form>
 @endunless
 
+@if (!$hanyaBaca)
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const jumlahTermin = document.getElementById('jumlah_termin');
+    const kolomTermin2 = document.getElementById('kolom_termin_2');
+    const nominalTermin2 = document.getElementById('nominal_termin_2');
+
+    function aturTermin() {
+        const duaTermin = jumlahTermin.value === '2';
+
+        kolomTermin2.hidden = !duaTermin;
+        nominalTermin2.required = duaTermin;
+        nominalTermin2.disabled = !duaTermin;
+    }
+
+    jumlahTermin.addEventListener('change', aturTermin);
+
+    aturTermin();
+});
+</script>
+@endif
 @endsection

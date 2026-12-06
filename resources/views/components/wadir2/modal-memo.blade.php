@@ -7,7 +7,7 @@
     Props:
       action : alamat tujuan form. Kosong = belum ada route, pengiriman dicegah oleh skrip di bawah
 --}}
-@props(['action' => ''])
+@props(['action'])
 
 <!-- ===================== MODAL MEMO PERSETUJUAN (disembunyikan secara default) ===================== -->
 <div id="modal-memo" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/20" role="dialog" aria-modal="true" aria-labelledby="judul-modal-memo">
@@ -21,8 +21,12 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zM19.5 14v4.75A2.25 2.25 0 0117.25 21h-11A2.25 2.25 0 014 18.75v-11A2.25 2.25 0 016.25 5.5H11" />
                     </svg>
                     <div>
-                        <h2 id="judul-modal-memo" class="text-[15px] font-bold leading-5">Memo Persetujuan</h2>
-                        <p class="text-[11px] leading-4 text-gray-500">Lakukan pengisian memo persetujuan PPK</p>
+                        <h2 id="judul-modal-memo" class="text-[15px] font-bold leading-5">
+    Memo Persetujuan Wadir 2
+</h2>
+<p class="text-[11px] leading-4 text-gray-500">
+    Unggah memo persetujuan Wadir 2
+</p>
                     </div>
                 </div>
                 <button type="button" data-tutup-modal aria-label="Tutup" class="text-gray-600 transition hover:text-gray-900">
@@ -30,10 +34,19 @@
                 </button>
             </div>
 
-            {{--
-                TODO Backend: terima berkas "memo_persetujuan" (PDF, XLSX, JPG; maksimal 10 MB) dan validasi ulang tipe serta ukuran di server.
-                Simpan berkas (mis. Storage::putFile), tandai permohonan MAK berstatus selesai, lalu tampilkan sebagai "Memo_Peretujuan.pdf" pada Keputusan Persetujuan.
-            --}}
+           {{--
+    Form upload memo Wadir 2.
+    Form ini berdiri sendiri dan tidak digabung dengan alokasi MAK.
+    Upload memo tidak otomatis berarti persetujuan.
+--}}
+
+            <form
+    id="form-memo-wadir2"
+    action="{{ $action }}"
+    method="POST"
+    enctype="multipart/form-data"
+>
+    @csrf
 
             <!-- Zona unggah: garis putus-putus; mendukung tarik-dan-lepas (drag and drop) maupun pilih file -->
             <div id="zona-memo" class="mt-4 rounded-xl border border-dashed border-tosca-600 bg-[#f7fbfb] px-[16px] pb-[14px] pt-[17px] text-center transition">
@@ -48,7 +61,14 @@
                 <label for="memo_persetujuan" class="mt-[2px] flex h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 text-left text-[12px] text-gray-800 transition hover:bg-gray-50 focus-within:ring-2 focus-within:ring-tosca-600/30">
                     <svg class="h-3 w-3 shrink-0 text-gray-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.372L8.552 18.32m.009-.01l-.01.01m5.699-9.941l-7.81 7.81a1.5 1.5 0 002.112 2.13" /></svg>
                     <span id="nama-berkas-memo" class="truncate">Pilih file untuk diunggah</span>
-                    <input id="memo_persetujuan" name="memo_persetujuan" type="file" accept=".pdf,.xlsx,.jpg,.jpeg" class="sr-only">
+                    <input
+    id="memo_persetujuan"
+    name="memo_persetujuan"
+    type="file"
+    accept=".pdf,.xlsx,.jpg,.jpeg"
+    class="sr-only"
+    required
+>
                 </label>
             </div>
 
@@ -62,6 +82,7 @@
 
             <!-- Tombol kirim: mengirim form MAK beserta berkas memo -->
             <button id="kirim-memo" type="submit" class="mt-3 h-[34px] w-full rounded-lg bg-tosca-900 text-[12px] font-semibold text-white transition hover:bg-tosca-800">Kirim Lembar Persetujuan</button>
+            </form>
         </div>
     </div>
 </div>
@@ -70,7 +91,7 @@
 <script>
     (function () {
         const modal = document.getElementById('modal-memo');
-        const form = modal.closest('form');
+        const form = document.getElementById('form-memo-wadir2');
         const zona = document.getElementById('zona-memo');
         const input = document.getElementById('memo_persetujuan');
         const namaBerkas = document.getElementById('nama-berkas-memo');
@@ -89,7 +110,9 @@
         // Mengembalikan pesan kesalahan untuk berkas yang tidak valid, atau '' jika valid
         const periksaBerkas = (berkas) => {
             const ekstensi = berkas.name.split('.').pop().toLowerCase();
-            if (!EKSTENSI.includes(ekstensi)) return 'Format berkas harus PDF, XLSX, atau JPG.';
+            if (!EKSTENSI.includes(ekstensi)) {
+    return 'Format berkas harus PDF, XLSX, JPG, atau JPEG.';
+}
             if (berkas.size > MAKS_BYTE) return 'Ukuran berkas maksimal 10 MB.';
             return '';
         };
@@ -144,10 +167,6 @@
                 return;
             }
 
-            // TODO Backend: setelah action form diisi route penerbitan memo, pengiriman berjalan normal (blok ini tidak aktif).
-            @if ($action === '')
-            e.preventDefault();
-            @endif
         });
     })();
 </script>

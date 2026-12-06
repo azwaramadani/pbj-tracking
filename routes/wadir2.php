@@ -6,6 +6,8 @@ use App\Http\Controllers\Wadir2\PembayaranController;
 use App\Http\Controllers\Wadir2\PermohonanController;
 use App\Http\Controllers\Wadir2\ProfilController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Wadir2\MakController;
+use App\Http\Controllers\Wadir2\MemoController;
 
 /*
  * Rute role Wadir 2.
@@ -19,6 +21,24 @@ Route::prefix('wadir2')
 
     // Dashboard utama Wadir 2 (sama seperti Dashboard User Unit + kolom Unit Pengaju)
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    // Dashboard Permohonan MAK Wadir 2
+    Route::get('/permohonan-mak', [MakController::class, 'index'])
+    ->name('mak.index');
+
+    // Detail Permohonan MAK Wadir 2
+    Route::get('/permohonan-mak/{id}', [MakController::class, 'show'])
+    ->whereNumber('id')
+    ->name('mak.show');
+
+    // Upload Memo Persetujuan Wadir 2
+    Route::post('/permohonan-mak/{id}/memo', [MemoController::class, 'store'])
+    ->whereNumber('id')
+    ->name('mak.memo.store');
+
+    Route::post('/permohonan-mak/{id}/memo/keputusan', [MemoController::class, 'keputusan'])
+    ->whereNumber('id')
+    ->name('mak.memo.keputusan');
 
     // Detail Permohonan (dibuka dari tombol "Detail" di Dashboard) lengkap dengan modal Konfirmasi Persetujuan
     Route::get('/permohonan/{id}', [PermohonanController::class, 'show'])->whereNumber('id')->name('permohonan.show');

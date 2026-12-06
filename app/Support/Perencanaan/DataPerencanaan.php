@@ -150,44 +150,49 @@ public static function cari(int $id): ?array
     // Status permohonan
     $status = 'tinjauan';
 
-    // Ambil semua alokasi MAK yang sudah disimpan.
-    // Data berasal dari alokasi_mak, bukan dari tabel pengadaan.
-    $alokasi = DB::table('alokasi_mak')
-        ->leftJoin(
-            'mak',
-            'alokasi_mak.Id_MAK',
-            '=',
-            'mak.Id_MAK'
-        )
-        ->where('alokasi_mak.Id_pengajuan', $pengajuan->Id_pengajuan)
-        ->orderBy('alokasi_mak.Urutan_alokasi')
-        ->get([
-            'alokasi_mak.Urutan_alokasi',
-            'alokasi_mak.Id_MAK',
-            'alokasi_mak.Nominal_alokasi',
-            'mak.Jenis_anggaran',
-            'mak.Kode_MAK',
-            'mak.Nama_MAK',
-        ])
-        ->map(function ($item) {
-            return [
-                'urutan' => $item->Urutan_alokasi,
-                'mak_id' => $item->Id_MAK,
-                'jenis_anggaran' => $item->Jenis_anggaran ?: '-',
-                'mata_anggaran' => $item->Kode_MAK
-                    ? $item->Kode_MAK . ' - ' . ($item->Nama_MAK ?: '-')
-                    : 'Belum dipilih',
-                'jumlah_alokasi' => number_format(
-                    (float) $item->Nominal_alokasi,
-                    0,
-                    ',',
-                    '.'
-                ),
-                'nominal' => (float) $item->Nominal_alokasi,
-            ];
-        })
-        ->values()
-        ->toArray();
+    
+// Ambil versi pengajuan yang sedang aktif.
+$versiAktif = (int) ($pengajuan->Versi_pengajuan ?? 1);
+
+// Ambil alokasi MAK hanya dari versi aktif.
+$alokasi = DB::table('alokasi_mak')
+    ->leftJoin(
+        'mak',
+        'alokasi_mak.Id_MAK',
+        '=',
+        'mak.Id_MAK'
+    )
+    ->where('alokasi_mak.Id_pengajuan', $pengajuan->Id_pengajuan)
+    ->where('alokasi_mak.Versi_pengajuan', $versiAktif)
+    ->orderBy('alokasi_mak.Urutan_alokasi')
+    ->get([
+        'alokasi_mak.Urutan_alokasi',
+        'alokasi_mak.Id_MAK',
+        'alokasi_mak.Nominal_alokasi',
+        'mak.Jenis_anggaran',
+        'mak.Kode_MAK',
+        'mak.Nama_MAK',
+    ])
+    ->map(function ($item) {
+        return [
+            'urutan' => $item->Urutan_alokasi,
+            'mak_id' => $item->Id_MAK,
+            'jenis_anggaran' => $item->Jenis_anggaran ?: '-',
+            'mata_anggaran' => $item->Kode_MAK
+                ? $item->Kode_MAK . ' - ' . ($item->Nama_MAK ?: '-')
+                : 'Belum dipilih',
+            'jumlah_alokasi' => number_format(
+                (float) $item->Nominal_alokasi,
+                0,
+                ',',
+                '.'
+            ),
+            'nominal' => (float) $item->Nominal_alokasi,
+        ];
+    })
+    ->values()
+    ->toArray();
+
 
     // Hitung total seluruh alokasi
     $totalAlokasi = array_sum(
@@ -293,30 +298,35 @@ public static function split(int $id): ?array
         default => 'diproses',
     };
 
-    // Ambil rancangan alokasi yang sudah tersimpan.
-    $baris = DB::table('alokasi_mak')
-        ->leftJoin(
-            'mak',
-            'alokasi_mak.Id_MAK',
-            '=',
-            'mak.Id_MAK'
-        )
-        ->where('alokasi_mak.Id_pengajuan', $id)
-        ->orderBy('alokasi_mak.Urutan_alokasi')
-        ->get([
-            'alokasi_mak.Id_MAK',
-            'alokasi_mak.Nominal_alokasi',
-            'mak.Kode_MAK',
-        ])
-        ->map(function ($alokasi) {
-            return [
-                'mak_id' => $alokasi->Id_MAK,
-                'kode' => $alokasi->Kode_MAK ?? '',
-                'nominal' => (int) $alokasi->Nominal_alokasi,
-            ];
-        })
-        ->values()
-        ->all();
+   
+// Ambil versi pengajuan yang sedang aktif.
+$versiAktif = (int) ($pengajuan->Versi_pengajuan ?? 1);
+
+// Ambil rancangan alokasi hanya dari versi aktif.
+$baris = DB::table('alokasi_mak')
+    ->leftJoin(
+        'mak',
+        'alokasi_mak.Id_MAK',
+        '=',
+        'mak.Id_MAK'
+    )
+    ->where('alokasi_mak.Id_pengajuan', $id)
+    ->where('alokasi_mak.Versi_pengajuan', $versiAktif)
+    ->orderBy('alokasi_mak.Urutan_alokasi')
+    ->get([
+        'alokasi_mak.Id_MAK',
+        'alokasi_mak.Nominal_alokasi',
+        'mak.Kode_MAK',
+    ])
+    ->map(function ($alokasi) {
+        return [
+            'mak_id' => $alokasi->Id_MAK,
+            'kode' => $alokasi->Kode_MAK ?? '',
+            'nominal' => (int) $alokasi->Nominal_alokasi,
+        ];
+    })
+    ->values()
+    ->all();
 
     return [
         'id' => $pengajuan->Id_pengajuan,

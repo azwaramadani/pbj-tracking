@@ -17,7 +17,7 @@
     id="{{ $id }}"
     data-modal-detail-admin
     data-mode="baca"
-    data-readonly="{{ $objek === 'Approval' ? 'true' : 'false' }}"
+    data-readonly="{{ in_array($objek, ['Pengajuan', 'Pengadaan', 'Dokumen', 'Approval', 'Reminder', 'Penerimaan', 'Pembayaran'], true) ? 'true' : 'false' }}"
     data-judul-detail="Detail {{ $objek }}"
     data-judul-tambah="Tambah {{ $objek }}"
     data-label-simpan="Simpan {{ $objek }}"
@@ -179,8 +179,8 @@
         Tutup
     </button>
 
-    @if ($objek !== 'Approval')
-
+    @if (!in_array($objek, ['Pengajuan', 'Pengadaan', 'Dokumen', 'Approval', 'Reminder', 'Penerimaan', 'Pembayaran'], true))
+    
         <button
             type="button"
             data-hapus-detail-admin

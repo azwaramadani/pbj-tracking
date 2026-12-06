@@ -23,6 +23,7 @@ class PengajuanSurat extends Model
         'Judul_surat',
         'No_surat',
         'Nominal_pengadaan',
+        'Versi_pengajuan',
     ];
 
     protected $casts = [

@@ -4,6 +4,7 @@ namespace App\Support\Unit;
 
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Sumber data contoh (dummy) untuk halaman role User Unit: Dashboard, Daftar Permohonan, Detail Permohonan, dan Tracking.
@@ -126,93 +127,176 @@ class DataPermohonan
      * Tahap aktif ditentukan dari status permohonan:
      *   draft = belum ada tahap berjalan, menunggu = tahap 2, diproses = tahap 4, selesai = semua tahap selesai.
      */
+   
     public static function tracking(int $id): ?array
     {
-        $permohonan = self::cari($id);
+        $userId = auth()->user()->Id_user;
 
-        if ($permohonan === null) {
+        // Ambil permohonan milik user yang sedang login.
+        $pengajuan = DB::table('pengajuan_surat')
+            ->where('Id_pengajuan', $id)
+            ->where('Id_user_pemohon', $userId)
+            ->first();
+
+        // Tidak ditemukan atau bukan milik user ini.
+        if ($pengajuan === null) {
             return null;
         }
 
-        /** @var Carbon|null $kirim */
-        $kirim = $permohonan['kirim'];
+        // Ambil riwayat approval yang terhubung langsung ke permohonan.
+        $approval = DB::table('riwayat_approval')
+            ->where('Id_pengajuan', $pengajuan->Id_pengajuan)
+            ->orderBy('Tanggal_approval')
+            ->get();
 
-        $aktifKe = ['draft' => 0, 'menunggu' => 2, 'diproses' => 4, 'selesai' => 11, 'revisi' => 2, 'ditolak' => 2][$permohonan['status']];
+        $statusSurat = strtolower(trim($pengajuan->Status_surat ?? ''));
+        $isDraft = $statusSurat === 'draft';
 
-        // [judul, penanggung jawab, jumlah hari estimasi dari tanggal kirim, keterangan tetap bila tahap belum selesai]
-        $tahap = [
-            ['Pengajuan Permohonan',                   'PPK Pengusul',                      0,  null],
-            ['Approval Wakil Direktur 2',              'Wadir Bidang Umum & Keuangan',      1,  null],
-            ['Peninjauan Tim Perencanaan',             'Bagian Perencanaan',                2,  null],
-            ['Penentuan MAK (Mata Anggaran)',          'Tim Keuangan PBJ',                  4,  'Status: Sedang dicocokkan dengan ketersediaan pagu dana anggaran'],
-            ['PPBJ (Pejabat Pengadaan)',               'Pokja / Tim Teknis',                5,  null],
-            ['PP / PPK Review',                        'Review Kelengkapan KAK',            8,  null],
-            ['Proses Procurement (Lelang/Penunjukan)', 'Vendor Partner',                    12, null],
-            ['Penerimaan Barang (Goods Received)',     'Panitia Penerima Hasil Pekerjaan',  19, null],
-            ['Verifikasi Pembayaran (Payment)',        'Keuangan & Bendahara',              24, null],
-            ['Pengadaan Selesai',                      'Sistem Administrasi PBJ',           29, 'Pencatatan inventarisasi aset resmi'],
+        // Periksa approval berdasarkan tahap dan status aktual.
+        $wadirApproved = $approval->contains(function ($item) {
+            return str_contains(
+                strtolower($item->Tahapan_approval ?? ''),
+                'wadir'
+            ) && strtolower($item->Status_approval ?? '') === 'disetujui';
+        });
+
+        $ppkApproved = $approval->contains(function ($item) {
+            return str_contains(
+                strtolower($item->Tahapan_approval ?? ''),
+                'ppk'
+            ) && strtolower($item->Status_approval ?? '') === 'disetujui';
+        });
+
+        // Tentukan tahap aktif berdasarkan data yang benar-benar ada.
+        if ($isDraft) {
+            $aktifKe = 1;
+        } elseif (!$wadirApproved) {
+            $aktifKe = 2;
+        } elseif (!$ppkApproved) {
+            $aktifKe = 3;
+        } else {
+            $aktifKe = 4;
+        }
+
+        $tanggalSurat = $pengajuan->Tanggal_surat
+            ? Carbon::parse($pengajuan->Tanggal_surat)
+            : null;
+
+        $tahapan = [
+            ['Pengajuan Permohonan', 'PPK Pengusul'],
+            ['Approval Wakil Direktur 2', 'Wadir 2'],
+            ['Persetujuan PPK', 'PPK'],
+            ['Peninjauan Tim Perencanaan', 'Bagian Perencanaan'],
+            ['Penentuan MAK', 'Tim Keuangan PBJ'],
+            ['PPBJ', 'Pejabat Pengadaan'],
+            ['PP / PPK Review', 'PP / PPK'],
+            ['Proses Procurement', 'Tim Pengadaan'],
+            ['Penerimaan Barang', 'Panitia Penerima'],
+            ['Pengadaan Selesai', 'Sistem Administrasi PBJ'],
         ];
-        // Jam persetujuan contoh untuk tahap yang sudah selesai
-        $jam = [1 => [11, 20], 2 => [14, 0]];
 
         $alur = [];
-        foreach ($tahap as $i => [$judul, $penanggungJawab, $hari, $keterangan]) {
-            $nomor = $i + 1;
-            $state = $nomor < $aktifKe ? 'selesai' : ($nomor === $aktifKe ? 'aktif' : 'menunggu');
-            $tanggal = $kirim?->copy()->addDays($hari);
 
-            if ($tanggal && isset($jam[$i])) {
-                $tanggal->setTime(...$jam[$i]);
+        foreach ($tahapan as $index => [$judul, $peran]) {
+            $nomor = $index + 1;
+
+            if ($isDraft) {
+                $state = $nomor === 1 ? 'aktif' : 'menunggu';
+            } elseif ($nomor < $aktifKe) {
+                $state = 'selesai';
+            } elseif ($nomor === $aktifKe) {
+                $state = 'aktif';
+            } else {
+                $state = 'menunggu';
             }
 
-            if ($state === 'selesai' && $nomor < 10) {
-                $awal = $nomor === 1 ? 'Diajukan pada ' : 'Disetujui pada ';
-                $teks = $awal . self::tgl($tanggal, 'd M Y') . ' - ' . $tanggal->format('H:i') . ' WIB';
-            } elseif ($keterangan !== null && ($state === 'aktif' || $nomor === 10)) {
-                $teks = $keterangan;
-            } elseif ($state === 'aktif') {
-                $teks = 'Status: Sedang diproses';
-            } else {
-                $teks = 'Estimasi proses: ' . ($tanggal ? self::tgl($tanggal, 'd M Y') : '-');
+            $teks = 'Belum ada catatan proses di database.';
+
+            if ($nomor === 1) {
+                if ($isDraft) {
+                    $teks = 'Permohonan masih berupa draft.';
+                } else {
+                    $teks = $tanggalSurat
+                        ? 'Tanggal surat: ' . self::tgl($tanggalSurat)
+                        : 'Permohonan telah dikirim.';
+                }
+            }
+
+            if ($nomor === 2 && $wadirApproved) {
+                $dataWadir = $approval->first(function ($item) {
+                    return str_contains(
+                        strtolower($item->Tahapan_approval ?? ''),
+                        'wadir'
+                    ) && strtolower($item->Status_approval ?? '') === 'disetujui';
+                });
+
+                $teks = $dataWadir && $dataWadir->Tanggal_approval
+                    ? 'Disetujui pada ' . self::tgl(Carbon::parse($dataWadir->Tanggal_approval))
+                    : 'Persetujuan Wadir 2 tercatat.';
+            } elseif ($nomor === 2) {
+                $teks = 'Menunggu persetujuan Wadir 2.';
+            }
+
+            if ($nomor === 3 && $ppkApproved) {
+                $dataPpk = $approval->first(function ($item) {
+                    return str_contains(
+                        strtolower($item->Tahapan_approval ?? ''),
+                        'ppk'
+                    ) && strtolower($item->Status_approval ?? '') === 'disetujui';
+                });
+
+                $teks = $dataPpk && $dataPpk->Tanggal_approval
+                    ? 'Disetujui pada ' . self::tgl(Carbon::parse($dataPpk->Tanggal_approval))
+                    : 'Persetujuan PPK tercatat.';
+            } elseif ($nomor === 3) {
+                $teks = 'Menunggu persetujuan PPK.';
+            }
+
+            if ($state === 'aktif' && $nomor > 3) {
+                $teks = 'Menunggu proses tahap sebelumnya dan pencatatan data.';
             }
 
             $alur[] = [
-                'nomor'   => $nomor,
-                'judul'   => $judul,
-                'peran'   => $penanggungJawab,
-                'teks'    => $teks,
-                'state'   => $state,
+                'nomor' => $nomor,
+                'judul' => $judul,
+                'peran' => $peran,
+                'teks' => $teks,
+                'state' => $state,
             ];
         }
 
+        // Nominal pengadaan disimpan sebagai varchar.
+        $nominal = trim((string) ($pengajuan->Nominal_pengadaan ?? ''));
+
+        $pagu = $nominal !== ''
+            ? $nominal
+            : 'Belum diisi';
+
+        // Kasus khusus dan split belum ditampilkan sebelum tabel/datanya tersedia.
         return [
-            'permohonan' => $permohonan,
-            'alur'       => $alur,
-            'ringkasan'  => [
-                'pagu'      => 'Rp ' . number_format($id === 101 ? 340000000 : 50000000 + $id * 7500000, 0, ',', '.') . ',-',
-                'pejabat'   => 'Hendra Wijaya, M.T.',
-                'target'    => $kirim ? self::tgl($kirim->copy()->addDays(29), 'd F Y') . ' (Paling Lambat)' : '-',
+            'permohonan' => [
+                'id' => $pengajuan->Id_pengajuan,
+                'no_surat' => $pengajuan->No_surat ?? '-',
+                'judul' => $pengajuan->Judul_surat ?? '-',
+                'status' => $pengajuan->Status_surat ?? '-',
+                'kirim' => $tanggalSurat,
             ],
-            // Contoh status khusus: [label, warna, jumlah, judul, keterangan]
-            'kasus' => [
-                ['label' => 'Ditolak',      'warna' => 'tolak',     'jumlah' => 1, 'judul' => 'Alasan penolakan',    'keterangan' => 'Permohonan tidak sesuai dengan prioritas anggaran tahun berjalan.'],
-                ['label' => 'Ditangguhkan', 'warna' => 'tangguh',   'jumlah' => 1, 'judul' => 'Alasan penangguhan',  'keterangan' => 'Pagu anggaran belum final, menunggu konfirmasi revisi alokasi.'],
-                ['label' => 'Perlu Revisi', 'warna' => 'revisi',    'jumlah' => 1, 'judul' => 'Catatan reviewer',    'keterangan' => 'Perlu klarifikasi spesifikasi teknis dan justifikasi pemilihan metode pengadaan.'],
-                ['label' => 'Terlambat',    'warna' => 'terlambat', 'jumlah' => 1, 'judul' => 'Keterlambatan',       'keterangan' => 'Target penyelesaian mundur 7 hari karena keterlambatan verifikasi dokumen pendukung.'],
+            'alur' => $alur,
+            'ringkasan' => [
+                'pagu' => $pagu,
+                'pejabat' => 'Belum tercatat',
+                'target' => 'Belum ditentukan',
             ],
-            // Contoh permohonan yang dipecah menjadi child procurement
+            'kasus' => [],
             'split' => [
-                'jumlah'  => 2,
-                'judul'   => 'Contoh split permohonan',
-                'daftar'  => [
-                    ['kode' => 'REQ-2026-0145',   'keterangan' => 'Parent request'],
-                    ['kode' => 'REQ-2026-0145-A', 'keterangan' => 'MAK Operasional'],
-                    ['kode' => 'REQ-2026-0145-B', 'keterangan' => 'MAK Pemeliharaan'],
-                ],
-                'catatan' => 'Dokumen pengadaan child tetap terlacak ke permohonan induk dan dapat diikuti secara terpisah tanpa kehilangan konteks asal.',
+                'jumlah' => 0,
+                'judul' => 'Belum ada data permohonan yang dipecah.',
+                'daftar' => [],
+                'catatan' => 'Informasi pemecahan permohonan akan ditampilkan jika sudah tersedia di database.',
             ],
         ];
     }
+
 
     /** Susun 45 baris dasar: 8 baris pertama persis seperti mockup, sisanya dibangkitkan */
     private static function bangunDaftar(): array

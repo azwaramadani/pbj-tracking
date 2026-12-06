@@ -14,6 +14,10 @@ use App\Models\PengajuanSurat;
 use App\Models\Pengadaan;
 use Illuminate\Support\Facades\DB;
 use App\Models\DokumenFile;
+use App\Models\Reminder;
+use App\Models\PenerimaanBarang;
+use App\Models\Pembayaran;
+use App\Models\AuditTrail;
 
 class DaftarController extends Controller
 {
@@ -562,6 +566,447 @@ $data['kartu'] = [
             ];
         }
 
+
+        // Khusus Reminder: ambil data langsung dari PostgreSQL.
+        elseif ($bagian === 'reminder') {
+
+            $reminder = Reminder::with(['pengadaan.pengajuan'])
+                ->orderBy('Id_reminder')
+                ->get();
+
+            // Memetakan data Reminder aktual untuk tabel.
+            $data['baris'] = $reminder->map(function (Reminder $item) {
+
+                $pengadaanId = $item->Id_pengadaan;
+
+                $referensi = $item->pengadaan?->pengajuan?->No_surat
+                    ?: 'Pengadaan #' . $pengadaanId;
+
+                return [
+                    'id' => $item->Id_reminder,
+                    'referensi' => $referensi,
+                    'jenis_termin' => $item->Jenis_termin ?: '-',
+                    'termin_ke' => $item->Termin_ke ?? '-',
+                    'tanggal_pengiriman' => $item->Tanggal_pengiriman
+                        ? $item->Tanggal_pengiriman->format('d M Y')
+                        : '-',
+                    'tanggal_alarm_h2' => $item->Tanggal_alarm_H2
+                        ? $item->Tanggal_alarm_H2->format('d M Y')
+                        : '-',
+                    'status' => $item->Status_reminder ?: '-',
+                ];
+            })->all();
+
+            // Menghitung ringkasan berdasarkan status aktual.
+            $ringkasanStatus = $reminder
+                ->groupBy(fn (Reminder $item) => $item->Status_reminder ?: '-')
+                ->map(fn ($items, $status) => [
+                    'jumlah' => $items->count(),
+                    'label' => $status,
+                ])
+                ->values()
+                ->all();
+
+            $data['kartu'] = array_merge(
+                [
+                    [
+                        'jumlah' => $reminder->count(),
+                        'label' => 'Total Reminder',
+                    ],
+                ],
+                $ringkasanStatus
+            );
+
+            // Kolom tabel berdasarkan struktur tabel Reminder.
+            $data['kolom'] = [
+                [
+                    'label' => 'Referensi Pengadaan',
+                    'tipe' => 'utama',
+                    'kunci' => 'referensi',
+                ],
+                [
+                    'label' => 'Jenis Termin',
+                    'tipe' => 'teks',
+                    'kunci' => 'jenis_termin',
+                ],
+                [
+                    'label' => 'Termin Ke',
+                    'tipe' => 'teks',
+                    'kunci' => 'termin_ke',
+                ],
+                [
+                    'label' => 'Tanggal Pengiriman',
+                    'tipe' => 'teks',
+                    'kunci' => 'tanggal_pengiriman',
+                ],
+                [
+                    'label' => 'Tanggal Alarm H-2',
+                    'tipe' => 'teks',
+                    'kunci' => 'tanggal_alarm_h2',
+                ],
+                [
+                    'label' => 'Status',
+                    'tipe' => 'pil',
+                    'kunci' => 'status',
+                    'pil' => [],
+                ],
+            ];
+        }
+
+        
+
+        // Khusus Penerimaan Barang: ambil data langsung dari PostgreSQL.
+        elseif ($bagian === 'penerimaan') {
+
+            $penerimaan = PenerimaanBarang::with([
+                'pengadaan.pengajuan',
+                'petugas',
+            ])
+                ->orderBy('Id_penerimaan')
+                ->get();
+
+            $data['baris'] = $penerimaan->map(function (PenerimaanBarang $item) {
+
+                $pengadaanId = $item->Id_pengadaan;
+
+                $referensi = $item->pengadaan?->pengajuan?->No_surat
+                    ?: 'Pengadaan #' . $pengadaanId;
+
+                return [
+                    'id' => $item->Id_penerimaan,
+                    'referensi' => $referensi,
+                    'barang' => $item->pengadaan?->Jenis_pengadaan ?: '-',
+                    'tanggal' => $item->Tanggal_terima
+                        ? $item->Tanggal_terima->format('d M Y')
+                        : '-',
+                    'petugas' => $item->petugas?->Nama_lengkap ?: '-',
+                    'bukti' => $item->Bukti_terima ?: '-',
+                    'status' => $item->Status_terima ?: '-',
+                ];
+            })->all();
+
+            $ringkasanStatus = $penerimaan
+                ->groupBy(fn (PenerimaanBarang $item) => $item->Status_terima ?: 'Belum ada status')
+                ->map(fn ($items, $status) => [
+                    'jumlah' => $items->count(),
+                    'label' => $status,
+                ])
+                ->values()
+                ->all();
+
+            $data['kartu'] = array_merge(
+                [
+                    [
+                        'jumlah' => $penerimaan->count(),
+                        'label' => 'Total Penerimaan',
+                    ],
+                ],
+                $ringkasanStatus
+            );
+        }
+
+        
+        // Khusus Pembayaran: ambil data langsung dari PostgreSQL.
+        elseif ($bagian === 'pembayaran') {
+
+            $pembayaran = Pembayaran::with([
+                'pengadaan.pengajuan',
+                'petugasKeuangan',
+                'dokumen',
+            ])
+                ->orderBy('Id_pembayaran')
+                ->get();
+
+            // Memetakan data pembayaran aktual.
+            $data['baris'] = $pembayaran->map(function (Pembayaran $item) {
+
+                $pengadaanId = $item->Id_pengadaan;
+
+                $referensi = $item->pengadaan?->pengajuan?->No_surat
+                    ?: 'Pengadaan #' . $pengadaanId;
+
+                $nominal = $item->Nominal_dibayar !== null
+                    ? 'Rp ' . number_format((float) $item->Nominal_dibayar, 0, ',', '.')
+                    : '-';
+
+                return [
+                    'id' => $item->Id_pembayaran,
+                    'referensi' => $referensi,
+                    'penyedia' => $item->pengadaan?->Vendor ?: '-',
+                    'nominal' => $nominal,
+                    'tanggal' => $item->Tanggal_bayar
+                        ? $item->Tanggal_bayar->format('d M Y')
+                        : '-',
+                    'status' => $item->Status_bayar ?: '-',
+                    'bruto' => $item->Bruto ?: '-',
+                    'neto' => $item->Neto ?: '-',
+                    'termin_ke' => $item->Termin_ke ?? '-',
+                    'petugas' => $item->petugasKeuangan?->Nama_lengkap ?: '-',
+                ];
+            })->all();
+
+            // Menghitung ringkasan berdasarkan status pembayaran aktual.
+            $ringkasanStatus = $pembayaran
+                ->groupBy(fn (Pembayaran $item) => $item->Status_bayar ?: 'Belum ada status')
+                ->map(fn ($items, $status) => [
+                    'jumlah' => $items->count(),
+                    'label' => $status,
+                ])
+                ->values()
+                ->all();
+
+            $data['kartu'] = array_merge(
+                [
+                    [
+                        'jumlah' => $pembayaran->count(),
+                        'label' => 'Total Pembayaran',
+                    ],
+                ],
+                $ringkasanStatus
+            );
+        }
+
+                // Khusus Notifikasi: ambil data langsung dari PostgreSQL.
+        elseif ($bagian === 'notifikasi') {
+
+            $notifikasi = DB::table('notifikasi as n')
+                ->leftJoin(
+                    'users as u',
+                    'n.Id_user',
+                    '=',
+                    'u.Id_user'
+                )
+                ->select(
+                    'n.Id_notifikasi',
+                    'n.Id_user',
+                    'n.Id_pengajuan',
+                    'n.Id_pengadaan',
+                    'n.Kategori',
+                    'n.Judul',
+                    'n.Pesan',
+                    'n.Icon',
+                    'n.Dibaca_pada',
+                    'n.created_at',
+                    'u.Nama_lengkap'
+                )
+                ->orderByDesc('n.created_at')
+                ->orderByDesc('n.Id_notifikasi')
+                ->get();
+
+            // Memetakan notifikasi aktual untuk tabel dan detail.
+            $data['baris'] = $notifikasi->map(function ($item) {
+
+                $sudahDibaca = $item->Dibaca_pada !== null;
+
+                return [
+                    'id' => $item->Id_notifikasi,
+                    'judul' => $item->Judul ?: '-',
+                    'pesan' => $item->Pesan ?: '-',
+                    'penerima' => $item->Nama_lengkap ?: '-',
+                    'kategori' => $item->Kategori ?: '-',
+                    'tanggal' => $item->created_at
+                        ? \Carbon\Carbon::parse($item->created_at)->format('d M Y')
+                        : '-',
+                    'status' => $sudahDibaca
+                        ? 'Dibaca'
+                        : 'Belum dibaca',
+                    'icon' => $item->Icon ?: '-',
+                    'dibaca_pada' => $item->Dibaca_pada
+                        ? \Carbon\Carbon::parse($item->Dibaca_pada)->format('d M Y H:i')
+                        : '-',
+                    'id_pengajuan' => $item->Id_pengajuan ?? '-',
+                    'id_pengadaan' => $item->Id_pengadaan ?? '-',
+                ];
+            })->all();
+
+            // Menghitung ringkasan dari data notifikasi aktual.
+            $data['kartu'] = [
+                [
+                    'jumlah' => $notifikasi->count(),
+                    'label' => 'Total Notifikasi',
+                ],
+                [
+                    'jumlah' => $notifikasi
+                        ->whereNull('Dibaca_pada')
+                        ->count(),
+                    'label' => 'Belum Dibaca',
+                ],
+                [
+                    'jumlah' => $notifikasi
+                        ->where('Kategori', 'Approval')
+                        ->count(),
+                    'label' => 'Approval',
+                ],
+                [
+                    'jumlah' => $notifikasi
+                        ->where('Kategori', 'Reminder')
+                        ->count(),
+                    'label' => 'Reminder',
+                ],
+            ];
+        }
+
+        
+        
+        // Khusus Tracking Proses Pengadaan.
+        elseif ($bagian === 'audit') {
+
+            // Ambil seluruh pengajuan beserta unit pemohon.
+            $pengajuan = PengajuanSurat::with(['pemohon.unit'])
+                ->orderBy('Id_pengajuan')
+                ->get();
+
+            // Ambil riwayat approval terbaru untuk setiap pengajuan.
+            $approvalTerbaru = DB::table('riwayat_approval')
+                ->select(
+                    'Id_pengajuan',
+                    'Tahapan_approval',
+                    'Status_approval',
+                    'Tanggal_approval',
+                    'Id_approval'
+                )
+                ->orderByDesc('Tanggal_approval')
+                ->orderByDesc('Id_approval')
+                ->get()
+                ->groupBy('Id_pengajuan')
+                ->map(fn ($items) => $items->first());
+
+            // Satu pengajuan hanya menghasilkan satu baris tracking.
+            $data['baris'] = $pengajuan->map(function (
+                PengajuanSurat $item
+            ) use ($approvalTerbaru) {
+
+                $approval = $approvalTerbaru->get(
+                    $item->Id_pengajuan
+                );
+
+                $unit = $item->pemohon?->unit?->Nama_unit
+                    ?? $item->pemohon?->Asal_unit
+                    ?? '-';
+
+                $tahap = $approval?->Tahapan_approval
+                    ?? 'Pengajuan Surat';
+
+                $status = $approval?->Status_approval
+                    ?? $item->Status_surat
+                    ?? '-';
+
+                return [
+                    'id' => $item->Id_pengajuan,
+                    'referensi' => $item->No_surat ?: '-',
+                    'paket' => $item->Judul_surat ?: '-',
+                    'unit' => $unit,
+                    'tahap' => $tahap,
+                    'status' => $status,
+
+                    // Informasi untuk modal Detail.
+                    'id_pengajuan' => $item->Id_pengajuan,
+                    'status_pengajuan' => $item->Status_surat ?: '-',
+                    'tanggal_approval' => $approval?->Tanggal_approval
+                        ? \Carbon\Carbon::parse(
+                            $approval->Tanggal_approval
+                        )->format('d M Y')
+                        : '-',
+                ];
+            })->all();
+
+            // Ringkasan tracking berdasarkan data aktual.
+            $data['kartu'] = [
+                [
+                    'jumlah' => $pengajuan->count(),
+                    'label' => 'Total Pengajuan',
+                ],
+                [
+                    'jumlah' => $pengajuan->filter(
+                        fn ($item) => $approvalTerbaru->has(
+                            $item->Id_pengajuan
+                        )
+                    )->count(),
+                    'label' => 'Sudah Approval',
+                ],
+                [
+                    'jumlah' => DB::table('penerimaan_barang')
+                        ->distinct()
+                        ->count('Id_pengadaan'),
+                    'label' => 'Ada Penerimaan',
+                ],
+                [
+                    'jumlah' => DB::table('pembayaran')
+                        ->distinct()
+                        ->count('Id_pengadaan'),
+                    'label' => 'Ada Pembayaran',
+                ],
+            ];
+
+            // Kolom tabel Tracking.
+            $data['kolom'] = [
+                [
+                    'label' => 'Nomor Surat',
+                    'tipe' => 'utama',
+                    'kunci' => 'referensi',
+                ],
+                [
+                    'label' => 'Nama Paket',
+                    'tipe' => 'teks',
+                    'kunci' => 'paket',
+                ],
+                [
+                    'label' => 'Unit',
+                    'tipe' => 'teks',
+                    'kunci' => 'unit',
+                ],
+                [
+                    'label' => 'Tahap Proses',
+                    'tipe' => 'teks',
+                    'kunci' => 'tahap',
+                ],
+                [
+                    'label' => 'Status',
+                    'tipe' => 'pil',
+                    'kunci' => 'status',
+                    'pil' => [],
+                ],
+            ];
+
+            // Informasi yang ditampilkan saat tombol Detail ditekan.
+            $data['detail'] = [
+                [
+                    'label' => 'ID Pengajuan',
+                    'kunci' => 'id_pengajuan',
+                ],
+                [
+                    'label' => 'Nomor Surat',
+                    'kunci' => 'referensi',
+                ],
+                [
+                    'label' => 'Nama Paket',
+                    'kunci' => 'paket',
+                ],
+                [
+                    'label' => 'Unit',
+                    'kunci' => 'unit',
+                ],
+                [
+                    'label' => 'Tahap Proses',
+                    'kunci' => 'tahap',
+                ],
+                [
+                    'label' => 'Status Approval',
+                    'kunci' => 'status',
+                ],
+                [
+                    'label' => 'Status Pengajuan',
+                    'kunci' => 'status_pengajuan',
+                ],
+                [
+                    'label' => 'Tanggal Approval Terakhir',
+                    'kunci' => 'tanggal_approval',
+                ],
+            ];
+        }
+
+
+
         return view(
             'admin.daftar',
             $this->susunDaftar($request, $data) + [
@@ -569,4 +1014,5 @@ $data['kartu'] = [
             ]
         );
     }
+
 }

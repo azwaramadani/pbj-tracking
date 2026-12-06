@@ -198,7 +198,7 @@ private static function mak(): array
 
         return [
             'judul' => 'Pengajuan Surat', 'deskripsi' => 'Kelola surat permohonan, pemohon, dan status pengajuan.',
-            'objek' => 'Pengajuan', 'menu' => 'pengajuan', 'tambah' => true,
+            'objek' => 'Pengajuan', 'menu' => 'pengajuan', 'tambah' => false,
             'kartu' => self::kartu([[34, 'Total Pengajuan'], [8, 'Menunggu Approval'], [3, 'Perlu Direvisi'], [2, 'Ditolak']]),
             'kolom' => [
                 ['label' => 'No. Surat',       'tipe' => 'utama', 'kunci' => 'no_surat'],
@@ -313,114 +313,299 @@ private static function approval(): array
 }
 
 
-    private static function reminder(): array
-    {
-        return [
-            'judul' => 'Reminder', 'deskripsi' => 'Atur pengingat jatuh tempo dan penerima notifikasi.',
-            'objek' => 'Reminder', 'menu' => 'reminder', 'tambah' => false,
-            'kartu' => self::kartu([[18, 'Total Reminder'], [7, 'Terjadwal'], [9, 'Terkirim'], [2, 'Jatuh Tempo']]),
-            'kolom' => [
-                ['label' => 'Referensi',       'tipe' => 'utama', 'kunci' => 'referensi'],
-                ['label' => 'Judul Pengingat', 'tipe' => 'teks',  'kunci' => 'judul'],
-                ['label' => 'Tanggal',         'tipe' => 'teks',  'kunci' => 'tanggal'],
-                ['label' => 'Penerima',        'tipe' => 'teks',  'kunci' => 'penerima'],
-                ['label' => 'Jenis',           'tipe' => 'teks',  'kunci' => 'jenis'],
-                ['label' => 'Status',          'tipe' => 'pil',   'kunci' => 'status', 'pil' => []],
-            ],
-            'baris' => [
-                ['referensi' => 'PBJ-2026-001', 'judul' => 'Pengingat jatuh tempo SPK',   'tanggal' => '20 Okt 2026', 'penerima' => 'PPBJ, Perlengkapan', 'jenis' => 'H-2',     'status' => 'Terjadwal'],
-                ['referensi' => 'PBJ-2026-002', 'judul' => 'Pengingat dokumen tagihan',   'tanggal' => '22 Okt 2026', 'penerima' => 'PPBJ',               'jenis' => 'Dokumen', 'status' => 'Terkirim'],
-                ['referensi' => 'PBJ-2026-003', 'judul' => 'Pengingat pengiriman barang', 'tanggal' => '25 Okt 2026', 'penerima' => 'Penerimaan',         'jenis' => 'H-1',     'status' => 'Terjadwal'],
-            ],
-        ];
-    }
+   
+private static function reminder(): array
+{
+    return [
+        'judul' => 'Reminder',
+        'deskripsi' => 'Pantau pengingat jatuh tempo dan status pengiriman notifikasi.',
+        'objek' => 'Reminder',
+        'menu' => 'reminder',
+        'tambah' => false,
+        'filter' => 'status',
 
-    private static function penerimaan(): array
-    {
-        $pil = ['Terverifikasi' => 'hijau', 'Menunggu' => 'kuning', 'Perlu Perbaikan' => 'merah'];
+        // Semua informasi detail bersifat read-only.
+        'detail' => [
+            ['label' => 'ID Reminder', 'kunci' => 'id', 'tetap' => true],
+            ['label' => 'Referensi Pengadaan', 'kunci' => 'referensi', 'tetap' => true],
+            ['label' => 'Jenis Termin', 'kunci' => 'jenis_termin', 'tetap' => true],
+            ['label' => 'Termin Ke', 'kunci' => 'termin_ke', 'tetap' => true],
+            ['label' => 'Tanggal Pengiriman', 'kunci' => 'tanggal_pengiriman', 'tetap' => true],
+            ['label' => 'Tanggal Alarm H-2', 'kunci' => 'tanggal_alarm_h2', 'tetap' => true],
+            ['label' => 'Status Reminder', 'kunci' => 'status', 'tetap' => true],
+        ],
 
-        return [
-            'judul' => 'Penerimaan Barang', 'deskripsi' => 'Catat penerimaan, pemeriksaan barang, dan dokumen BAST.',
-            'objek' => 'Penerimaan', 'menu' => 'penerimaan', 'tambah' => false,
-            'kartu' => self::kartu([[18, 'Total Penerimaan'], [13, 'Terverifikasi'], [4, 'Menunggu Verifikasi'], [1, 'Perlu Perbaikan']]),
-            'kolom' => [
-                ['label' => 'Referensi',      'tipe' => 'utama', 'kunci' => 'referensi'],
-                ['label' => 'Barang / Paket', 'tipe' => 'teks',  'kunci' => 'barang'],
-                ['label' => 'Tanggal',        'tipe' => 'teks',  'kunci' => 'tanggal'],
-                ['label' => 'Petugas',        'tipe' => 'teks',  'kunci' => 'petugas'],
-                ['label' => 'Kondisi',        'tipe' => 'teks',  'kunci' => 'kondisi'],
-                ['label' => 'Status',         'tipe' => 'pil',   'kunci' => 'status', 'pil' => $pil],
-            ],
-            'baris' => [
-                ['referensi' => 'PBJ-2026-002', 'barang' => 'Peralatan jaringan', 'tanggal' => '15 Okt 2026', 'petugas' => 'Tim Perlengkapan', 'kondisi' => 'Sesuai', 'status' => 'Terverifikasi'],
-                ['referensi' => 'PBJ-2026-004', 'barang' => 'Komputer Lab',        'tanggal' => '16 Okt 2026', 'petugas' => 'Tim Perlengkapan', 'kondisi' => 'Sesuai', 'status' => 'Menunggu'],
-                ['referensi' => 'PBJ-2026-005', 'barang' => 'Perangkat lunak',     'tanggal' => '17 Okt 2026', 'petugas' => 'Tim Perlengkapan', 'kondisi' => 'Sesuai', 'status' => 'Menunggu'],
-            ],
-        ];
-    }
+        'kartu' => self::kartu([
+            [0, 'Total Reminder'],
+        ]),
 
-    private static function pembayaran(): array
-    {
-        return [
-            'judul' => 'Pembayaran', 'deskripsi' => 'Kelola status tagihan, persetujuan, dan bukti pembayaran.',
-            'objek' => 'Pembayaran', 'menu' => 'pembayaran', 'tambah' => false,
-            'kartu' => self::kartu([[18, 'Total Tagihan'], [4, 'Menunggu Persetujuan'], [3, 'Diproses'], [11, 'Sudah Dibayar']]),
-            'kolom' => [
-                ['label' => 'Referensi',     'tipe' => 'utama', 'kunci' => 'referensi'],
-                ['label' => 'Penyedia',      'tipe' => 'teks',  'kunci' => 'penyedia'],
-                ['label' => 'Nilai Tagihan', 'tipe' => 'teks',  'kunci' => 'nilai'],
-                ['label' => 'Tgl Tagihan',   'tipe' => 'teks',  'kunci' => 'tanggal'],
-                ['label' => 'Metode',        'tipe' => 'teks',  'kunci' => 'metode'],
-                ['label' => 'Status',        'tipe' => 'pil',   'kunci' => 'status', 'pil' => ['Menunggu' => 'kuning', 'Diproses' => 'kuning', 'Dibayar' => 'hijau']],
-            ],
-            'baris' => [
-                ['referensi' => 'INV-2026-011', 'penyedia' => 'PT Mitra Jaya',        'nilai' => 'Rp 320.000.000', 'tanggal' => '16 Okt 2026', 'metode' => 'Transfer', 'status' => 'Menunggu'],
-                ['referensi' => 'INV-2026-012', 'penyedia' => 'CV Sinar Teknik',      'nilai' => 'Rp 120.000.000', 'tanggal' => '17 Okt 2026', 'metode' => 'Transfer', 'status' => 'Diproses'],
-                ['referensi' => 'INV-2026-013', 'penyedia' => 'PT Nusantara Digital', 'nilai' => 'Rp 90.000.000',  'tanggal' => '18 Okt 2026', 'metode' => 'Transfer', 'status' => 'Dibayar'],
-            ],
-        ];
-    }
+        'kolom' => [
+            ['label' => 'Referensi Pengadaan', 'tipe' => 'utama', 'kunci' => 'referensi'],
+            ['label' => 'Jenis Termin', 'tipe' => 'teks', 'kunci' => 'jenis_termin'],
+            ['label' => 'Termin Ke', 'tipe' => 'teks', 'kunci' => 'termin_ke'],
+            ['label' => 'Tanggal Pengiriman', 'tipe' => 'teks', 'kunci' => 'tanggal_pengiriman'],
+            ['label' => 'Tanggal Alarm H-2', 'tipe' => 'teks', 'kunci' => 'tanggal_alarm_h2'],
+            ['label' => 'Status', 'tipe' => 'pil', 'kunci' => 'status', 'pil' => []],
+        ],
 
-    private static function notifikasi(): array
-    {
-        return [
-            'judul' => 'Notifikasi', 'deskripsi' => 'Kelola notifikasi sistem dan status keterbacaan.',
-            'objek' => 'Notifikasi', 'menu' => 'notifikasi', 'tambah' => false,
-            'kartu' => self::kartu([[17, 'Total Notifikasi'], [10, 'Belum Dibaca'], [6, 'Approval'], [3, 'Reminder']]),
-            'kolom' => [
-                ['label' => 'Judul Notifikasi', 'tipe' => 'utama', 'kunci' => 'judul'],
-                ['label' => 'Penerima',         'tipe' => 'teks',  'kunci' => 'penerima'],
-                ['label' => 'Kategori',         'tipe' => 'teks',  'kunci' => 'kategori'],
-                ['label' => 'Tanggal',          'tipe' => 'teks',  'kunci' => 'tanggal'],
-                ['label' => 'Status',           'tipe' => 'pil',   'kunci' => 'status', 'pil' => []],
-            ],
-            'baris' => [
-                ['judul' => 'Persetujuan Permohonan Baru',     'penerima' => 'Wadir 2',  'kategori' => 'Approval',   'tanggal' => '15 Okt 2026', 'status' => 'Belum dibaca'],
-                ['judul' => 'Penerbitan Kontrak Pengadaan',    'penerima' => 'PPBJ',     'kategori' => 'Kontrak',    'tanggal' => '15 Okt 2026', 'status' => 'Belum dibaca'],
-                ['judul' => 'Perintah Pembayaran Diterbitkan', 'penerima' => 'Keuangan', 'kategori' => 'Pembayaran', 'tanggal' => '16 Okt 2026', 'status' => 'Dibaca'],
-            ],
-        ];
-    }
+        // Data diambil oleh DaftarController dari tabel reminder.
+        'baris' => [],
+    ];
+}
 
-    private static function audit(): array
-    {
-        return [
-            'judul' => 'Audit Log / Riwayat', 'deskripsi' => 'Pantau catatan aktivitas dan perubahan data di dalam aplikasi.',
-            'objek' => 'Aktivitas', 'menu' => 'audit', 'tambah' => false,
-            'kartu' => self::kartu([[126, 'Total Aktivitas'], [119, 'Berhasil'], [2, 'Gagal'], [5, 'Perlu Tindak Lanjut']]),
-            'kolom' => [
-                ['label' => 'Waktu',     'tipe' => 'utama', 'kunci' => 'waktu'],
-                ['label' => 'Pengguna',  'tipe' => 'teks',  'kunci' => 'pengguna'],
-                ['label' => 'Role',      'tipe' => 'teks',  'kunci' => 'role'],
-                ['label' => 'Aktivitas', 'tipe' => 'teks',  'kunci' => 'aktivitas'],
-                ['label' => 'Modul',     'tipe' => 'teks',  'kunci' => 'modul'],
-                ['label' => 'Hasil',     'tipe' => 'pil',   'kunci' => 'hasil', 'pil' => ['Berhasil' => 'hijau', 'Gagal' => 'merah']],
+
+    
+private static function penerimaan(): array
+{
+    return [
+        'judul' => 'Penerimaan Barang',
+        'deskripsi' => 'Pantau data penerimaan barang, petugas, status, dan bukti penerimaan.',
+        'objek' => 'Penerimaan',
+        'menu' => 'penerimaan',
+        'tambah' => false,
+        'filter' => 'status',
+
+        'detail' => [
+            ['label' => 'ID Penerimaan', 'kunci' => 'id', 'tetap' => true],
+            ['label' => 'Referensi', 'kunci' => 'referensi', 'tetap' => true],
+            ['label' => 'Barang / Paket', 'kunci' => 'barang', 'tetap' => true],
+            ['label' => 'Tanggal Terima', 'kunci' => 'tanggal', 'tetap' => true],
+            ['label' => 'Petugas', 'kunci' => 'petugas', 'tetap' => true],
+            ['label' => 'Status Penerimaan', 'kunci' => 'status', 'tetap' => true],
+            ['label' => 'Bukti Terima', 'kunci' => 'bukti', 'tetap' => true],
+        ],
+
+        'kartu' => self::kartu([
+            [0, 'Total Penerimaan'],
+        ]),
+
+        'kolom' => [
+            ['label' => 'Referensi', 'tipe' => 'utama', 'kunci' => 'referensi'],
+            ['label' => 'Barang / Paket', 'tipe' => 'teks', 'kunci' => 'barang'],
+            ['label' => 'Tanggal', 'tipe' => 'teks', 'kunci' => 'tanggal'],
+            ['label' => 'Petugas', 'tipe' => 'teks', 'kunci' => 'petugas'],
+            ['label' => 'Bukti Terima', 'tipe' => 'teks', 'kunci' => 'bukti'],
+            ['label' => 'Status', 'tipe' => 'teks', 'kunci' => 'status'],
+        ],
+
+        // Data diambil langsung dari tabel penerimaan_barang.
+        'baris' => [],
+    ];
+}
+
+
+    
+private static function pembayaran(): array
+{
+    return [
+        'judul' => 'Pembayaran',
+        'deskripsi' => 'Pantau transaksi pembayaran, nilai keuangan, termin, dan status pembayaran.',
+        'objek' => 'Pembayaran',
+        'menu' => 'pembayaran',
+        'tambah' => false,
+        'filter' => 'status',
+
+        'detail' => [
+            ['label' => 'ID Pembayaran', 'kunci' => 'id', 'tetap' => true],
+            ['label' => 'Referensi Pengadaan', 'kunci' => 'referensi', 'tetap' => true],
+            ['label' => 'Penyedia', 'kunci' => 'penyedia', 'tetap' => true],
+            ['label' => 'Tanggal Bayar', 'kunci' => 'tanggal', 'tetap' => true],
+            ['label' => 'Status Pembayaran', 'kunci' => 'status', 'tetap' => true],
+            ['label' => 'Nominal Dibayar', 'kunci' => 'nominal', 'tetap' => true],
+            ['label' => 'Bruto', 'kunci' => 'bruto', 'tetap' => true],
+            ['label' => 'Neto', 'kunci' => 'neto', 'tetap' => true],
+            ['label' => 'Termin Ke', 'kunci' => 'termin_ke', 'tetap' => true],
+            ['label' => 'Petugas Keuangan', 'kunci' => 'petugas', 'tetap' => true],
+        ],
+
+        'kartu' => self::kartu([
+            [0, 'Total Pembayaran'],
+        ]),
+
+        'kolom' => [
+            [
+                'label' => 'Referensi Pengadaan',
+                'tipe' => 'utama',
+                'kunci' => 'referensi',
             ],
-            'baris' => [
-                ['waktu' => '15 Okt 2026, 08:50', 'pengguna' => 'Rian Hidayat',   'role' => 'User Unit',    'aktivitas' => 'Mengunggah surat',     'modul' => 'Pengajuan Surat', 'hasil' => 'Berhasil'],
-                ['waktu' => '14 Okt 2026, 14:20', 'pengguna' => 'Wadir 2',        'role' => 'Wadir 2',      'aktivitas' => 'Membuka detail',       'modul' => 'Approval',        'hasil' => 'Berhasil'],
-                ['waktu' => '14 Okt 2026, 09:05', 'pengguna' => 'Dewi Anggraini', 'role' => 'Perencanaan',  'aktivitas' => 'Mengubah alokasi MAK', 'modul' => 'Mata Anggaran',   'hasil' => 'Gagal'],
+            [
+                'label' => 'Penyedia',
+                'tipe' => 'teks',
+                'kunci' => 'penyedia',
             ],
-        ];
-    }
+            [
+                'label' => 'Nominal Dibayar',
+                'tipe' => 'teks',
+                'kunci' => 'nominal',
+            ],
+            [
+                'label' => 'Tanggal Bayar',
+                'tipe' => 'teks',
+                'kunci' => 'tanggal',
+            ],
+            [
+                'label' => 'Termin',
+                'tipe' => 'teks',
+                'kunci' => 'termin_ke',
+            ],
+            [
+                'label' => 'Status',
+                'tipe' => 'teks',
+                'kunci' => 'status',
+            ],
+        ],
+
+        // Data diambil langsung dari tabel pembayaran.
+        'baris' => [],
+    ];
+}
+
+
+   private static function notifikasi(): array
+{
+    return [
+        'judul' => 'Notifikasi',
+        'deskripsi' => 'Kelola notifikasi sistem dan status keterbacaan.',
+        'objek' => 'Notifikasi',
+        'menu' => 'notifikasi',
+        'tambah' => false,
+
+        // Nilai awal akan diganti oleh data aktual dari controller.
+        'kartu' => self::kartu([
+            [0, 'Total Notifikasi'],
+            [0, 'Belum Dibaca'],
+            [0, 'Approval'],
+            [0, 'Reminder'],
+        ]),
+
+        'kolom' => [
+            [
+                'label' => 'Judul Notifikasi',
+                'tipe' => 'utama',
+                'kunci' => 'judul',
+            ],
+            [
+                'label' => 'Penerima',
+                'tipe' => 'teks',
+                'kunci' => 'penerima',
+            ],
+            [
+                'label' => 'Kategori',
+                'tipe' => 'teks',
+                'kunci' => 'kategori',
+            ],
+            [
+                'label' => 'Tanggal',
+                'tipe' => 'teks',
+                'kunci' => 'tanggal',
+            ],
+            [
+                'label' => 'Status',
+                'tipe' => 'pil',
+                'kunci' => 'status',
+                'pil' => [
+                    'Belum dibaca' => 'kuning',
+                    'Dibaca' => 'hijau',
+                ],
+            ],
+        ],
+
+        // Informasi untuk modal detail.
+        'detail' => [
+            ['label' => 'ID Notifikasi', 'kunci' => 'id', 'tetap' => true],
+            ['label' => 'Judul', 'kunci' => 'judul', 'tetap' => true],
+            ['label' => 'Pesan', 'kunci' => 'pesan', 'tetap' => true],
+            ['label' => 'Penerima', 'kunci' => 'penerima', 'tetap' => true],
+            ['label' => 'Kategori', 'kunci' => 'kategori', 'tetap' => true],
+            ['label' => 'Tanggal', 'kunci' => 'tanggal', 'tetap' => true],
+            ['label' => 'Status', 'kunci' => 'status', 'tetap' => true],
+            ['label' => 'Icon', 'kunci' => 'icon', 'tetap' => true],
+            ['label' => 'Dibaca Pada', 'kunci' => 'dibaca_pada', 'tetap' => true],
+            ['label' => 'ID Pengajuan', 'kunci' => 'id_pengajuan', 'tetap' => true],
+            ['label' => 'ID Pengadaan', 'kunci' => 'id_pengadaan', 'tetap' => true],
+        ],
+
+        'baris' => [],
+    ];
+}
+
+    
+private static function audit(): array
+{
+    return [
+        'judul' => 'Tracking Proses Pengadaan',
+        'deskripsi' => 'Pantau perkembangan setiap paket pengadaan dari pengajuan hingga pembayaran.',
+        'objek' => 'Pengadaan',
+        'menu' => 'audit',
+        'tambah' => false,
+
+        'kartu' => self::kartu([
+            [0, 'Total Pengadaan'],
+        ]),
+
+        'kolom' => [
+            [
+                'label' => 'Nomor Surat',
+                'tipe' => 'utama',
+                'kunci' => 'referensi',
+            ],
+            [
+                'label' => 'Nama Paket',
+                'tipe' => 'teks',
+                'kunci' => 'paket',
+            ],
+            [
+                'label' => 'Unit',
+                'tipe' => 'teks',
+                'kunci' => 'unit',
+            ],
+            [
+                'label' => 'Tahap Proses',
+                'tipe' => 'teks',
+                'kunci' => 'tahap',
+            ],
+            [
+                'label' => 'Status',
+                'tipe' => 'teks',
+                'kunci' => 'status',
+            ],
+        ],
+
+        'detail' => [
+            [
+                'label' => 'ID Pengadaan',
+                'kunci' => 'id',
+                'tetap' => true,
+            ],
+            [
+                'label' => 'Nomor Surat',
+                'kunci' => 'referensi',
+                'tetap' => true,
+            ],
+            [
+                'label' => 'Nama Paket',
+                'kunci' => 'paket',
+                'tetap' => true,
+            ],
+            [
+                'label' => 'Unit',
+                'kunci' => 'unit',
+                'tetap' => true,
+            ],
+            [
+                'label' => 'Tahap Proses',
+                'kunci' => 'tahap',
+                'tetap' => true,
+            ],
+            [
+                'label' => 'Status',
+                'kunci' => 'status',
+                'tetap' => true,
+            ],
+        ],
+
+        'baris' => [],
+    ];
+}
+
 }

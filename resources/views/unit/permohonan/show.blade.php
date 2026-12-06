@@ -159,19 +159,23 @@
     </div>
 </section>
 
+
 <!-- ===================== TOMBOL AKSI DI BAWAH HALAMAN ===================== -->
 <div class="mt-6 flex flex-wrap gap-[17px]">
-    <!-- "Lacak Pengajuan" membuka modal Alur Perjalanan Pengadaan (diatur oleh JavaScript di bagian bawah halaman) -->
-    <button type="button" data-buka-modal="modal-tracking"
-            class="h-10 rounded-lg bg-tosca-900 px-5 text-[14px] font-semibold text-white transition hover:bg-tosca-800">Lacak Pengajuan</button>
 
-    <!-- "Revisi Pengajuan" menuju formulir revisi. TODO Backend: tampilkan hanya bila status mengizinkan revisi -->
-    @if (in_array($permohonan['status'] ?? '', ['Draft', 'Revisi', 'Ditolak'], true))
-    <a href="{{ route('unit.permohonan.revisi', $permohonan['id']) }}"
-       class="flex h-10 items-center rounded-lg border border-gray-200 bg-white px-5 text-[14px] font-semibold text-tosca-900 transition hover:bg-gray-50">
-        Revisi Pengajuan
-    </a>
-@endif
+    <button type="button"
+            data-buka-modal="modal-tracking"
+            class="h-10 rounded-lg bg-tosca-900 px-5 text-[14px] font-semibold text-white transition hover:bg-tosca-800">
+        Lacak Pengajuan
+    </button>
+
+    @if ($permohonan['boleh_revisi'] ?? false)
+        <a href="{{ route('unit.permohonan.revisi', $permohonan['id']) }}"
+           class="flex h-10 items-center rounded-lg border border-gray-200 bg-white px-5 text-[14px] font-semibold text-tosca-900 transition hover:bg-gray-50">
+            Revisi Pengajuan
+        </a>
+    @endif
+
 </div>
 
 <!-- ===================== MODAL ALUR PERJALANAN PENGADAAN (disembunyikan secara default) ===================== -->
@@ -194,20 +198,25 @@
                 @foreach ($alur as $langkah)
                     @php
                         $kelasIkon = [
-                            'disetujui' => 'bg-[#22b35e]',
-                            'selesai'  => 'bg-[#22b35e]',
-                            'aktif'    => 'bg-[#2f7bf0]',
-                            'menunggu' => 'bg-[#e5e7eb]',
-                            'ditolak'  => 'bg-[#e5484d]',
-                        ][$langkah['state']];
-                        $kelasJudul = ['aktif' => 'text-[#2f7bf0]', 'ditolak' => 'text-[#e5484d]'][$langkah['state']] ?? 'text-gray-900';
+    'disetujui' => 'bg-[#22b35e]',
+    'selesai'   => 'bg-[#22b35e]',
+    'aktif'     => 'bg-[#2f7bf0]',
+    'menunggu'  => 'bg-[#e5e7eb]',
+    'ditolak'   => 'bg-[#e5484d]',
+    'revisi'    => 'bg-[#e5a000]',
+][$langkah['state']] ?? 'bg-[#e5e7eb]';
+$kelasJudul = [
+    'aktif' => 'text-[#2f7bf0]',
+    'ditolak' => 'text-[#e5484d]',
+    'revisi' => 'text-[#e5a000]',
+][$langkah['state']] ?? 'text-gray-900';
                     @endphp
 
                     <li class="relative flex gap-[20px] pb-[17px] after:absolute after:left-[8px] after:top-[23px] after:-bottom-px after:w-px after:bg-gray-300 last:pb-0 last:after:hidden">
 
                         <!-- Penanda status langkah -->
                         <span class="relative z-10 mt-[1px] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full {{ $kelasIkon }}">
-                            @if ($langkah['state'] === 'selesai')
+                            @if (in_array($langkah['state'], ['selesai', 'disetujui'], true))
                                 <svg class="h-[10px] w-[10px]" fill="none" stroke="white" stroke-width="3.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5" /></svg>
                             @elseif ($langkah['state'] === 'aktif')
                                 <span class="h-[6px] w-[6px] rounded-full bg-white"></span>

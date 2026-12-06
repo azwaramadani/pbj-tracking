@@ -108,7 +108,7 @@
 
     <!-- Grid 2 kolom berisi kartu status khusus -->
     <div class="mt-[18px] grid grid-cols-1 gap-3 md:grid-cols-2">
-        @foreach ($kasus as $item)
+        @forelse ($kasus as $item)
             @php [$kelasLencana, $kelasTitik] = $warnaKasus[$item['warna']]; @endphp
             <div class="rounded-xl border border-gray-200 bg-surface p-4">
                 <!-- Baris atas: lencana jenis status di kiri, jumlah kasus di kanan -->
@@ -122,7 +122,15 @@
                 <p class="mt-2 text-[13px] font-semibold leading-5">{{ $item['judul'] }}</p>
                 <p class="mt-1.5 text-[12px] leading-[18px] text-gray-500">{{ $item['keterangan'] }}</p>
             </div>
-        @endforeach
+               @empty
+            <div class="rounded-xl border border-gray-200 bg-surface p-4 md:col-span-2">
+                <p class="text-[13px] font-semibold">Belum ada kasus khusus</p>
+                <p class="mt-1 text-[12px] text-gray-500">
+                    Belum ada data penolakan, revisi, penangguhan, atau keterlambatan
+                    yang tercatat untuk permohonan ini.
+                </p>
+            </div>
+        @endforelse
     </div>
 
     <!-- Kartu lebar penuh: contoh permohonan yang dipecah (split) -->
@@ -138,15 +146,21 @@
 
         <!-- Daftar permohonan induk dan child; kode dicetak tebal -->
         <ul class="mt-2 space-y-[3px]">
-            @foreach ($split['daftar'] as $anak)
+            @forelse ($split['daftar'] as $anak)
                 <li class="flex items-center gap-2 text-[12px] leading-5">
                     <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"></span>
                     <span><span class="font-bold">{{ $anak['kode'] }}</span> &mdash; {{ $anak['keterangan'] }}</span>
                 </li>
-            @endforeach
+            @empty
+        <li class="text-[12px] leading-5 text-gray-500">
+          Belum ada data child procurement.
+        </li>
+             @endforelse
         </ul>
 
-        <p class="mt-3 text-[12px] leading-[18px] text-gray-500">{{ $split['catatan'] }}</p>
+        <p class="mt-3 text-[12px] leading-[18px] text-gray-500">
+            {{ $split['catatan'] }}
+        </p>
     </div>
 </section>
 

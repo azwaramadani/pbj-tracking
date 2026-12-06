@@ -8,6 +8,7 @@ use App\Http\Controllers\Ppbj\PengadaanController;
 use App\Http\Controllers\Ppbj\ProfilController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Ppbj\PaketPengadaanController;
+use App\Http\Controllers\Ppbj\PermohonanMasukController;
 
 /*
  * Rute role PPBJ.
@@ -22,6 +23,17 @@ Route::prefix('ppbj')
     // Dashboard PPBJ: 4 kartu ringkasan + Daftar Permohonan (jenis pengadaan dan PIC)
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
+    // Daftar permohonan yang telah disetujui Wadir 2 dan PPK.
+Route::get(
+    '/permohonan-masuk',
+    [PermohonanMasukController::class, 'index']
+)->name('permohonan-masuk.index');
+
+Route::get(
+    '/permohonan-masuk/{id}',
+    [PermohonanMasukController::class, 'show']
+)->whereNumber('id')->name('permohonan-masuk.show');
+
     // Metode Pengadaan (satu halaman, tampilan menyesuaikan status: diproses/selesai = form, revisi = + Permintaan Perbaikan, tinjauan = hanya-baca)
     Route::get('/pengadaan/{id}', [PengadaanController::class, 'show'])->whereNumber('id')->name('pengadaan.show');
 
@@ -30,6 +42,10 @@ Route::prefix('ppbj')
 
     // Pembentukan paket pengadaan berdasarkan alokasi MAK.
     Route::get('/paket', [PaketPengadaanController::class, 'index'])->name('paket.index');
+
+    Route::post('/paket/{id}/buat', [PaketPengadaanController::class, 'store'])
+    ->whereNumber('id')
+    ->name('paket.store');
 
     // Lihat Permohonan: memakai ulang tampilan Detail Permohonan (komponen ppk.tracking.tahap.memo) dengan layout PPBJ
     Route::get('/pengadaan/{id}/permohonan', [PengadaanController::class, 'permohonan'])->whereNumber('id')->name('permohonan.show');

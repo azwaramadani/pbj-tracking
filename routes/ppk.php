@@ -9,6 +9,7 @@ use App\Http\Controllers\Ppk\PermohonanController;
 use App\Http\Controllers\Ppk\ProfilController;
 use App\Http\Controllers\Ppk\TrackingController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Ppk\MemoController;
 
 /*
  * Rute role PPK (Pejabat Pembuat Komitmen).
@@ -26,6 +27,14 @@ Route::prefix('ppk')
     Route::get('/permohonan/{id}', [PermohonanController::class, 'show'])
     ->whereNumber('id')
     ->name('permohonan.show');
+
+    Route::post('/permohonan-mak/{id}/memo', [MemoController::class, 'store'])
+    ->whereNumber('id')
+    ->name('mak.memo.store');
+
+    Route::post('/permohonan-mak/{id}/memo/keputusan', [MemoController::class, 'keputusan'])
+    ->whereNumber('id')
+    ->name('mak.memo.keputusan');
 
     // Detail Permohonan (dibuka dari tombol "Detail" di Dashboard): sama seperti Wadir 2 kecuali kartu Keputusan Persetujuan paling bawah
     Route::post('/permohonan/{id}/keputusan', [PermohonanController::class, 'keputusan'])->whereNumber('id')->name('permohonan.keputusan');

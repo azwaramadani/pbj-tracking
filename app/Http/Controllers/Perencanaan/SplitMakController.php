@@ -25,6 +25,7 @@ class SplitMakController extends Controller
     
 /** Menyimpan pembagian nominal permohonan */
 
+
 public function store(Request $request, int $id)
 {
     $data = $request->validate([
@@ -71,13 +72,18 @@ public function store(Request $request, int $id)
         $barisSimpan,
         $jumlahAlokasi
     ) {
-        // Kunci pengajuan agar nominal tidak berubah saat diproses.
-        $pengajuan = PengajuanSurat::where(
-            'Id_pengajuan',
-            $id
-        )
+        // Kunci pengajuan dan ambil versi yang sedang aktif.
+        $pengajuan = PengajuanSurat::where('Id_pengajuan', $id)
             ->lockForUpdate()
             ->firstOrFail();
+
+        if ($pengajuan->Status_surat !== 'Disetujui Wadir 2 & PPK') {
+            throw ValidationException::withMessages([
+                'nominal' => 'Pengajuan belum memenuhi tahap persetujuan awal.',
+            ]);
+        }
+
+        $versiAktif = (int) ($pengajuan->Versi_pengajuan ?? 1);
 
         $totalAsli = is_numeric($pengajuan->Nominal_pengadaan)
             ? (int) $pengajuan->Nominal_pengadaan
@@ -95,10 +101,11 @@ public function store(Request $request, int $id)
             ]);
         }
 
-        // Persetujuan awal wajib lengkap dari kedua pihak.
+        // Pastikan persetujuan awal pada versi aktif sudah lengkap.
         foreach (['Wadir 2', 'PPK'] as $tahapan) {
             $approvalTerakhir = DB::table('riwayat_approval')
                 ->where('Id_pengajuan', $id)
+                ->where('Versi_pengajuan', $versiAktif)
                 ->where('Tahapan_approval', $tahapan)
                 ->orderByDesc('Id_approval')
                 ->lockForUpdate()
@@ -114,13 +121,14 @@ public function store(Request $request, int $id)
             }
         }
 
-        // Kunci alokasi lama sebelum memeriksa keterkaitan paket.
+        // Ambil hanya alokasi dari versi yang sedang aktif.
         $alokasiLama = DB::table('alokasi_mak')
             ->where('Id_pengajuan', $id)
+            ->where('Versi_pengajuan', $versiAktif)
             ->lockForUpdate()
             ->pluck('Id_alokasi');
 
-        // Alokasi yang sudah memiliki paket tidak boleh dihapus.
+        // Alokasi yang sudah digunakan paket tidak boleh diubah.
         $sudahDipakai = DB::table('pengadaan')
             ->whereIn('Id_alokasi', $alokasiLama)
             ->exists();
@@ -131,16 +139,26 @@ public function store(Request $request, int $id)
             ]);
         }
 
-        // Ganti pembagian lama hanya jika belum digunakan paket.
+        // Hapus hanya alokasi versi aktif, bukan versi sebelumnya.
         DB::table('alokasi_mak')
             ->where('Id_pengajuan', $id)
+            ->where('Versi_pengajuan', $versiAktif)
             ->delete();
 
-        DB::table('alokasi_mak')->insert($barisSimpan);
+        // Simpan alokasi baru dengan nomor versi aktif.
+        $barisSimpanVersi = array_map(
+            fn ($baris) => array_merge($baris, [
+                'Versi_pengajuan' => $versiAktif,
+            ]),
+            $barisSimpan
+        );
+
+        DB::table('alokasi_mak')->insert($barisSimpanVersi);
     });
 
     return redirect()
         ->route('perencanaan.split-mak.show', $id)
         ->with('success', 'Pembagian anggaran berhasil disimpan.');
 }
+
 }
