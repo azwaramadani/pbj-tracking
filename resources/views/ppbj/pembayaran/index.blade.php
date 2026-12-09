@@ -23,7 +23,7 @@
     /* Lima status pembayaran: TINJAUAN abu-abu, PERSETUJUAN tosca, DIPROSES kuning, PEMBAYARAN ungu, SELESAI hijau */
     $pilStatus = [
         'tinjauan'    => ['TINJAUAN',    'bg-[#f1f2f6] text-gray-500'],
-        'persetujuan' => ['PERSETUJUAN', 'bg-[#d5f5f1] text-[#14a89a]'],
+        'persetujuan' => ['PERSETUJUAN', 'bg-[#fef3c7] text-[#f0a30a]'],
         'diproses'    => ['DIPROSES',    'bg-[#fef3c7] text-[#f0a30a]'],
         'pembayaran'  => ['PEMBAYARAN',  'bg-[#f3e8fc] text-[#9b30e0]'],
         'selesai'     => ['SELESAI',     'bg-[#d9f5e5] text-[#1fa35c]'],

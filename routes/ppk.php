@@ -51,6 +51,10 @@ Route::prefix('ppk')
     Route::get('/pembayaran', [PembayaranController::class, 'index'])->name('pembayaran.index');
     Route::get('/pembayaran/{id}', [PembayaranController::class, 'show'])->whereNumber('id')->name('pembayaran.show');
 
+    Route::post('/pembayaran/{id}/keputusan', [PembayaranController::class, 'keputusan'])
+    ->whereNumber('id')
+    ->name('pembayaran.keputusan');
+
     // Tracking: dashboard daftar pengajuan + detail alur perjalanan pengadaan (10 tahap)
     Route::get('/tracking', [TrackingController::class, 'index'])->name('tracking.index');
     Route::get('/tracking/{id}', [TrackingController::class, 'show'])->whereNumber('id')->name('tracking.show');

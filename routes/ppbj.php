@@ -55,9 +55,14 @@ Route::get(
     Route::get('/kontrak/{id}', [KontrakController::class, 'show'])->whereNumber('id')->name('kontrak.show');
     Route::get('/kontrak/{id}/unggah', [KontrakController::class, 'edit'])->whereNumber('id')->name('kontrak.edit');
     Route::get('/kontrak/{id}/penerimaan', [KontrakController::class, 'penerimaan'])->whereNumber('id')->name('kontrak.penerimaan');
+    Route::post('/kontrak/{id}/unggah', [KontrakController::class, 'store'])->whereNumber('id')->name('kontrak.store');
+
 
     // Pembayaran: dashboard + satu halaman detail yang berganti tampilan menurut status (unggah, persetujuan paket, selesai)
     Route::get('/pembayaran', [PembayaranController::class, 'index'])->name('pembayaran.index');
+    Route::post('/pembayaran/{id}/unggah', [PembayaranController::class, 'unggah'])
+    ->whereNumber('id')
+    ->name('pembayaran.unggah');
     Route::get('/pembayaran/{id}', [PembayaranController::class, 'show'])->whereNumber('id')->name('pembayaran.show');
 
     // Notifikasi (komponen x-notifikasi-panel dipakai bersama role lain) + aksi tandai dibaca

@@ -180,37 +180,125 @@
         </div>
     </section>
 
-    <!-- Memo PPK -->
-    <section class="rounded-2xl border border-gray-100 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
-        <h2 class="text-[16px] font-bold leading-6 text-brand-800">
-            Memo PPK
-        </h2>
+    
+<!-- Memo PPK -->
+<section class="rounded-2xl border border-gray-100 bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
+    <h2 class="text-[16px] font-bold leading-6 text-brand-800">
+        Memo PPK
+    </h2>
 
-        @if ($permohonan['memo_ppk'])
-            <div class="mt-4 rounded-lg border border-gray-200 bg-[#f8fafc] p-3">
-                <p class="break-all text-[13px] font-semibold">
-                    {{ $permohonan['memo_ppk']['nama'] }}
-                </p>
+    @if ($permohonan['memo_ppk'])
+        <div class="mt-4 rounded-lg border border-gray-200 bg-[#f8fafc] p-3">
+            <p class="break-all text-[13px] font-semibold">
+                {{ $permohonan['memo_ppk']['nama'] }}
+            </p>
+            <p class="mt-1 text-[11px] text-gray-500">
+                {{ $permohonan['memo_ppk']['ukuran'] }}
+            </p>
+        </div>
+    @else
+        <p class="mt-4 text-[13px] text-gray-500">
+            Memo PPK belum diunggah.
+        </p>
+    @endif
+
+    {{-- Form upload Memo PPK --}}
+    @if (!$permohonan['memo_ppk'] && $permohonan['ppk']['status'] === 'menunggu')
+        <form
+            action="{{ route('ppk.mak.memo.store', $permohonan['id']) }}"
+            method="POST"
+            enctype="multipart/form-data"
+            class="mt-4 space-y-3"
+        >
+            @csrf
+
+            <div>
+                <label class="mb-2 block text-[13px] font-semibold text-gray-700">
+                    Upload Dokumen Memo PPK
+                </label>
+
+                <input
+                    type="file"
+                    name="memo_persetujuan"
+                    accept=".pdf,.xlsx,.jpg,.jpeg"
+                    required
+                    class="block w-full rounded-lg border border-gray-300 p-2 text-[12px]"
+                />
                 <p class="mt-1 text-[11px] text-gray-500">
-                    {{ $permohonan['memo_ppk']['ukuran'] }}
+                    Format PDF, XLSX, JPG, atau JPEG. Maksimal 10 MB.
                 </p>
             </div>
-        @else
-            <p class="mt-4 text-[13px] text-gray-500">
-                Memo PPK belum diunggah.
-            </p>
-        @endif
 
-        <div class="mt-4">
-            <x-unit.kartu-persetujuan
-                :judul="$permohonan['ppk']['judul']"
-                :subjudul="$permohonan['ppk']['subjudul']"
-                :status="$permohonan['ppk']['status']"
-                :penanggung-jawab="$permohonan['ppk']['penanggung_jawab']"
-                :waktu="$permohonan['ppk']['waktu']"
-                kelas-kolom="grid-cols-[133px_1fr]" />
-        </div>
-    </section>
+            <button
+                type="submit"
+                class="w-full rounded-lg bg-brand-800 px-4 py-2.5 text-[13px] font-semibold text-white hover:opacity-90"
+            >
+                Upload Memo PPK
+            </button>
+        </form>
+    @endif
+
+    {{-- Form keputusan Memo PPK --}}
+    @if ($permohonan['memo_ppk'] && $permohonan['ppk']['status'] === 'menunggu')
+        <form
+            action="{{ route('ppk.mak.memo.keputusan', $permohonan['id']) }}"
+            method="POST"
+            class="mt-4 space-y-3"
+        >
+            @csrf
+
+            <div>
+                <label class="mb-2 block text-[13px] font-semibold text-gray-700">
+                    Keputusan Memo PPK
+                </label>
+
+                <select
+                    name="keputusan"
+                    required
+                    class="w-full rounded-lg border border-gray-300 p-2.5 text-[13px]"
+                >
+                    <option value="">Pilih keputusan</option>
+                    <option value="setuju">Setujui</option>
+                    <option value="revisi">Minta Revisi</option>
+                    <option value="tolak">Tolak</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="mb-2 block text-[13px] font-semibold text-gray-700">
+                    Catatan
+                </label>
+
+                <textarea
+                    name="catatan"
+                    rows="3"
+                    maxlength="2000"
+                    class="w-full rounded-lg border border-gray-300 p-2.5 text-[13px]"
+                    placeholder="Wajib diisi jika revisi atau ditolak"
+                ></textarea>
+            </div>
+
+            <button
+                type="submit"
+                class="w-full rounded-lg bg-brand-800 px-4 py-2.5 text-[13px] font-semibold text-white hover:opacity-90"
+            >
+                Simpan Keputusan
+            </button>
+        </form>
+    @endif
+
+    <div class="mt-4">
+        <x-unit.kartu-persetujuan
+            :judul="$permohonan['ppk']['judul']"
+            :subjudul="$permohonan['ppk']['subjudul']"
+            :status="$permohonan['ppk']['status']"
+            :penanggung-jawab="$permohonan['ppk']['penanggung_jawab']"
+            :waktu="$permohonan['ppk']['waktu']"
+            kelas-kolom="grid-cols-[133px_1fr]"
+        />
+    </div>
+</section>
+
 
 </div>
 </div>

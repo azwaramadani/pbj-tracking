@@ -11,154 +11,221 @@ use Illuminate\Validation\ValidationException;
 
 class SplitMakController extends Controller
 {
-    /** Menampilkan halaman Split MAK */
+    /**
+     * Menampilkan halaman pembagian MAK.
+     */
     public function show(int $id)
     {
         $split = DataPerencanaan::split($id);
 
         abort_if($split === null, 404);
 
-        return view('perencanaan.mak.split', ['split' => $split]);
+        return view('perencanaan.mak.split', [
+            'split' => $split,
+        ]);
     }
 
-    /** Menyimpan pembagian nominal permohonan */
-    
-/** Menyimpan pembagian nominal permohonan */
+    /**
+     * Menyimpan pembagian nominal dan MAK.
+     */
+    public function store(Request $request, int $id)
+    {
+        $data = $request->validate([
+            'nominal' => [
+                'required',
+                'array',
+                'min:1',
+                'max:32767',
+            ],
+            'nominal.*' => [
+                'required',
+                'string',
+                'regex:/^[0-9.,\s]+$/',
+            ],
 
+            // MAK wajib dipilih untuk setiap baris alokasi.
+            'mak_alokasi' => [
+                'required',
+                'array',
+                'min:1',
+                'max:32767',
+            ],
+            'mak_alokasi.*' => [
+                'required',
+                'integer',
+                'exists:mak,Id_MAK',
+            ],
+        ], [
+            'mak_alokasi.required' =>
+                'Pilih MAK untuk setiap pembagian anggaran.',
 
-public function store(Request $request, int $id)
-{
-    $data = $request->validate([
-        'nominal' => ['required', 'array', 'min:1', 'max:32767'],
-        'nominal.*' => [
-            'required',
-            'string',
-            'regex:/^[0-9.,\s]+$/',
-        ],
-        'mak_alokasi' => ['nullable', 'array'],
-        'mak_alokasi.*' => [
-            'nullable',
-            'integer',
-            'exists:mak,Id_MAK',
-        ],
-    ]);
+            'mak_alokasi.*.required' =>
+                'Setiap baris pembagian wajib memiliki MAK.',
 
-    $barisSimpan = [];
-    $jumlahAlokasi = 0;
+            'mak_alokasi.*.exists' =>
+                'MAK yang dipilih tidak ditemukan dalam master data.',
 
-    foreach ($data['nominal'] as $index => $nominalInput) {
-        $nominal = (int) preg_replace('/\D/', '', $nominalInput);
+            'nominal.*.required' =>
+                'Nominal setiap pembagian wajib diisi.',
+        ]);
 
-        if ($nominal <= 0) {
+        // Pastikan jumlah baris nominal dan MAK sama.
+        if (
+            count($data['nominal']) !==
+            count($data['mak_alokasi'])
+        ) {
             throw ValidationException::withMessages([
-                'nominal' => 'Setiap nominal alokasi harus lebih dari nol.',
+                'mak_alokasi' =>
+                    'Jumlah pilihan MAK harus sama dengan jumlah baris nominal.',
             ]);
         }
 
-        $idMak = $data['mak_alokasi'][$index] ?? null;
+        $barisSimpan = [];
+        $jumlahAlokasi = 0;
 
-        $jumlahAlokasi += $nominal;
-
-        $barisSimpan[] = [
-            'Id_pengajuan' => $id,
-            'Id_MAK' => $idMak ?: null,
-            'Urutan_alokasi' => $index + 1,
-            'Nominal_alokasi' => $nominal,
-        ];
-    }
-
-    DB::transaction(function () use (
-        $id,
-        $barisSimpan,
-        $jumlahAlokasi
-    ) {
-        // Kunci pengajuan dan ambil versi yang sedang aktif.
-        $pengajuan = PengajuanSurat::where('Id_pengajuan', $id)
-            ->lockForUpdate()
-            ->firstOrFail();
-
-        if ($pengajuan->Status_surat !== 'Disetujui Wadir 2 & PPK') {
-            throw ValidationException::withMessages([
-                'nominal' => 'Pengajuan belum memenuhi tahap persetujuan awal.',
-            ]);
-        }
-
-        $versiAktif = (int) ($pengajuan->Versi_pengajuan ?? 1);
-
-        $totalAsli = is_numeric($pengajuan->Nominal_pengadaan)
-            ? (int) $pengajuan->Nominal_pengadaan
-            : 0;
-
-        if ($totalAsli <= 0) {
-            throw ValidationException::withMessages([
-                'nominal' => 'Nominal asli permohonan tidak valid.',
-            ]);
-        }
-
-        if ($jumlahAlokasi !== $totalAsli) {
-            throw ValidationException::withMessages([
-                'nominal' => 'Total pembagian harus sama dengan nominal asli permohonan.',
-            ]);
-        }
-
-        // Pastikan persetujuan awal pada versi aktif sudah lengkap.
-        foreach (['Wadir 2', 'PPK'] as $tahapan) {
-            $approvalTerakhir = DB::table('riwayat_approval')
-                ->where('Id_pengajuan', $id)
-                ->where('Versi_pengajuan', $versiAktif)
-                ->where('Tahapan_approval', $tahapan)
-                ->orderByDesc('Id_approval')
-                ->lockForUpdate()
-                ->first();
-
-            if (
-                !$approvalTerakhir ||
-                $approvalTerakhir->Status_approval !== 'Disetujui'
-            ) {
+        foreach ($data['nominal'] as $index => $nominalInput) {
+            if (!array_key_exists($index, $data['mak_alokasi'])) {
                 throw ValidationException::withMessages([
-                    'nominal' => "Pengajuan belum mendapatkan persetujuan dari {$tahapan}.",
+                    'mak_alokasi' =>
+                        'Setiap nominal harus memiliki pilihan MAK.',
                 ]);
             }
+
+            $nominal = (int) preg_replace(
+                '/\D/',
+                '',
+                $nominalInput
+            );
+
+            if ($nominal <= 0) {
+                throw ValidationException::withMessages([
+                    'nominal' =>
+                        'Setiap nominal alokasi harus lebih dari nol.',
+                ]);
+            }
+
+            $idMak = (int) $data['mak_alokasi'][$index];
+
+            $jumlahAlokasi += $nominal;
+
+            $barisSimpan[] = [
+                'Id_pengajuan' => $id,
+                'Id_MAK' => $idMak,
+                'Urutan_alokasi' => $index + 1,
+                'Nominal_alokasi' => $nominal,
+            ];
         }
 
-        // Ambil hanya alokasi dari versi yang sedang aktif.
-        $alokasiLama = DB::table('alokasi_mak')
-            ->where('Id_pengajuan', $id)
-            ->where('Versi_pengajuan', $versiAktif)
-            ->lockForUpdate()
-            ->pluck('Id_alokasi');
+        DB::transaction(function () use (
+            $id,
+            $barisSimpan,
+            $jumlahAlokasi
+        ) {
+            $pengajuan = PengajuanSurat::where(
+                'Id_pengajuan',
+                $id
+            )
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        // Alokasi yang sudah digunakan paket tidak boleh diubah.
-        $sudahDipakai = DB::table('pengadaan')
-            ->whereIn('Id_alokasi', $alokasiLama)
-            ->exists();
+            if (
+                $pengajuan->Status_surat !==
+                'Disetujui Wadir 2 & PPK'
+            ) {
+                throw ValidationException::withMessages([
+                    'nominal' =>
+                        'Pengajuan belum memenuhi tahap persetujuan awal.',
+                ]);
+            }
 
-        if ($sudahDipakai) {
-            throw ValidationException::withMessages([
-                'nominal' => 'Alokasi MAK sudah digunakan oleh paket pengadaan sehingga tidak dapat dibagi ulang.',
-            ]);
-        }
+            $versiAktif = (int) (
+                $pengajuan->Versi_pengajuan ?? 1
+            );
 
-        // Hapus hanya alokasi versi aktif, bukan versi sebelumnya.
-        DB::table('alokasi_mak')
-            ->where('Id_pengajuan', $id)
-            ->where('Versi_pengajuan', $versiAktif)
-            ->delete();
+            $totalAsli = is_numeric(
+                $pengajuan->Nominal_pengadaan
+            )
+                ? (int) $pengajuan->Nominal_pengadaan
+                : 0;
 
-        // Simpan alokasi baru dengan nomor versi aktif.
-        $barisSimpanVersi = array_map(
-            fn ($baris) => array_merge($baris, [
-                'Versi_pengajuan' => $versiAktif,
-            ]),
-            $barisSimpan
-        );
+            if ($totalAsli <= 0) {
+                throw ValidationException::withMessages([
+                    'nominal' =>
+                        'Nominal asli permohonan tidak valid.',
+                ]);
+            }
 
-        DB::table('alokasi_mak')->insert($barisSimpanVersi);
-    });
+            if ($jumlahAlokasi !== $totalAsli) {
+                throw ValidationException::withMessages([
+                    'nominal' =>
+                        'Total pembagian harus sama dengan nominal asli permohonan.',
+                ]);
+            }
 
-    return redirect()
-        ->route('perencanaan.split-mak.show', $id)
-        ->with('success', 'Pembagian anggaran berhasil disimpan.');
-}
+            // Pastikan persetujuan awal versi aktif lengkap.
+            foreach (['Wadir 2', 'PPK'] as $tahapan) {
+                $approvalTerakhir = DB::table('riwayat_approval')
+                    ->where('Id_pengajuan', $id)
+                    ->where('Versi_pengajuan', $versiAktif)
+                    ->where('Tahapan_approval', $tahapan)
+                    ->orderByDesc('Id_approval')
+                    ->lockForUpdate()
+                    ->first();
 
+                if (
+                    !$approvalTerakhir ||
+                    $approvalTerakhir->Status_approval !== 'Disetujui'
+                ) {
+                    throw ValidationException::withMessages([
+                        'nominal' =>
+                            "Pengajuan belum mendapatkan persetujuan dari {$tahapan} pada versi aktif.",
+                    ]);
+                }
+            }
+
+            // Ambil alokasi dari versi aktif saja.
+            $alokasiLama = DB::table('alokasi_mak')
+                ->where('Id_pengajuan', $id)
+                ->where('Versi_pengajuan', $versiAktif)
+                ->lockForUpdate()
+                ->pluck('Id_alokasi');
+
+            // Jangan ubah alokasi yang sudah digunakan paket.
+            $sudahDipakai = DB::table('pengadaan')
+                ->whereIn('Id_alokasi', $alokasiLama)
+                ->exists();
+
+            if ($sudahDipakai) {
+                throw ValidationException::withMessages([
+                    'nominal' =>
+                        'Alokasi MAK sudah digunakan oleh paket pengadaan sehingga tidak dapat dibagi ulang.',
+                ]);
+            }
+
+            // Hapus alokasi lama hanya pada versi aktif.
+            DB::table('alokasi_mak')
+                ->where('Id_pengajuan', $id)
+                ->where('Versi_pengajuan', $versiAktif)
+                ->delete();
+
+            // Simpan alokasi baru pada versi aktif.
+            $barisSimpanVersi = array_map(
+                fn ($baris) => array_merge($baris, [
+                    'Versi_pengajuan' => $versiAktif,
+                ]),
+                $barisSimpan
+            );
+
+            DB::table('alokasi_mak')->insert(
+                $barisSimpanVersi
+            );
+        });
+
+        return redirect()
+            ->route('perencanaan.split-mak.show', $id)
+            ->with(
+                'success',
+                'Pembagian anggaran dan MAK berhasil disimpan.'
+            );
+    }
 }

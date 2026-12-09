@@ -52,6 +52,10 @@ Route::prefix('wadir2')
     // Persetujuan Paket Pembayaran (dibuka dari tombol "Detail" di tab Pembayaran)
     Route::get('/pembayaran/{id}', [PembayaranController::class, 'show'])->whereNumber('id')->name('pembayaran.show');
 
+    Route::post('/pembayaran/{id}/keputusan', [PembayaranController::class, 'keputusan'])
+    ->whereNumber('id')
+    ->name('pembayaran.keputusan');
+
     // Notifikasi (komponen x-notifikasi-panel dipakai bersama role lain) + aksi tandai dibaca
     Route::get('/notifikasi', [NotifikasiController::class, 'index'])->name('notifikasi.index');
     Route::post('/notifikasi/dibaca-semua', [NotifikasiController::class, 'tandaiSemuaDibaca'])->name('notifikasi.dibaca-semua');

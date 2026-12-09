@@ -192,6 +192,22 @@ public function update(Request $request, int $id)
         ]);
     }
 
+    // Total nominal termin harus sama dengan anggaran akhir.
+$totalNominalTermin = (float) $validated['nominal_termin'][1];
+
+if ((int) $validated['jumlah_termin'] === 2) {
+    $totalNominalTermin += (float) $validated['nominal_termin'][2];
+}
+
+if (
+    $validated['anggaran_akhir'] === null ||
+    abs($totalNominalTermin - (float) $validated['anggaran_akhir']) > 0.01
+) {
+    throw ValidationException::withMessages([
+        'nominal_termin' => 'Total nominal termin harus sama dengan anggaran akhir pengadaan.',
+    ]);
+}
+
     $pathDokumen = null;
 
     try {
@@ -285,18 +301,48 @@ $paket->terminPengadaan()
     /**
      * Menampilkan riwayat permohonan paket.
      */
-    public function permohonan(int $id)
-    {
-        Pengadaan::findOrFail($id);
+    /**
+ * Menampilkan detail permohonan paket.
+ */
+public function permohonan(int $id)
+{
+    $pengadaan = Pengadaan::with('pengajuan')
+        ->findOrFail($id);
 
-        return view(
-            'ppk.tracking.tahap.memo',
-            DataTahap::memo() + [
-                'tampilKeputusan' => true,
-                'layoutRole' => 'ppbj',
-                'menuAktif' => 'dashboard',
-                'urlKembali' => route('ppbj.pengadaan.show', $id),
-            ]
-        );
-    }
+    abort_if(
+        !$pengadaan->Id_pengajuan,
+        404,
+        'Pengajuan untuk paket ini tidak ditemukan.'
+    );
+
+    $permohonan = \App\Support\Wadir2\DataMak::cari(
+        (int) $pengadaan->Id_pengajuan
+    );
+
+    abort_if(
+        !$permohonan,
+        404,
+        'Data permohonan tidak ditemukan atau belum memiliki alokasi MAK.'
+    );
+
+    return view('ppk.tracking.tahap.memo', [
+        'permohonan' => $permohonan,
+        'memo' => [
+            [
+                'label' => 'Memo Persetujuan Wadir 2',
+                'nama' => 'memo_wadir2',
+                'isi' => $permohonan['wadir']['status'] ?? '-',
+            ],
+            [
+                'label' => 'Memo Persetujuan PPK',
+                'nama' => 'memo_ppk',
+                'isi' => $permohonan['ppk']['status'] ?? '-',
+            ],
+        ],
+        'tampilKeputusan' => true,
+        'layoutRole' => 'ppbj',
+        'menuAktif' => 'dashboard',
+        'urlKembali' => route('ppbj.pengadaan.show', $id),
+    ]);
+}
 }

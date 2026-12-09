@@ -100,10 +100,29 @@
             </dl>
 
             <!-- Kotak informasi biru: status penerimaan barang -->
-            <div class="mt-4 flex items-center gap-3 rounded-lg bg-[#eaf2fe] px-4 py-[14px] text-[13px] text-[#2f6fdd]" role="status">
-                <svg class="h-[17px] w-[17px] shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 11v5m0-8h.01"/></svg>
-                <p>{{ $kontrak['status_barang'] }}</p>
-            </div>
+            <div class="mt-4 flex items-start gap-3 rounded-lg bg-[#eaf2fe] px-4 py-[14px] text-[13px] text-[#2f6fdd] min-w-0" role="status">
+
+    <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="17"
+        height="17"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        class="h-[17px] w-[17px] shrink-0"
+        style="width:17px !important; height:17px !important; min-width:17px; max-width:17px; flex:0 0 17px;"
+        aria-hidden="true"
+    >
+        <circle cx="12" cy="12" r="9"/>
+        <path stroke-linecap="round" d="M12 11v5m0-8h.01"/>
+    </svg>
+
+    <p class="min-w-0 flex-1 break-words leading-5">
+        {{ $kontrak['status_barang'] }}
+    </p>
+
+</div>
         </section>
 
         <!-- Kartu Dokumen Kontrak & Pendukung: satu baris per dokumen dengan tautan Lihat / Unduh -->

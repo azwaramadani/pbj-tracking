@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Ppbj;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\PaginasiDaftar;
 use App\Models\PengajuanSurat;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -14,67 +15,12 @@ class PermohonanMasukController extends Controller
     use PaginasiDaftar;
 
     /**
-     * Menampilkan permohonan yang sudah mendapat
-     * persetujuan awal Wadir 2 dan PPK.
+     * Daftar permohonan yang sudah siap diproses PPBJ.
      */
     public function index(Request $request)
     {
-        $pengajuan = PengajuanSurat::query()
+        $pengajuan = $this->queryPermohonanSiapPPBJ()
             ->with('pemohon')
-            ->where(
-                'pengajuan_surat.Status_surat',
-                'Disetujui Wadir 2 & PPK'
-            )
-            ->whereExists(function ($approval) {
-                $approval
-                    ->selectRaw('1')
-                    ->from('riwayat_approval as ra')
-                    ->whereColumn(
-                        'ra.Id_pengajuan',
-                        'pengajuan_surat.Id_pengajuan'
-                    )
-                    ->whereColumn(
-                        'ra.Versi_pengajuan',
-                        'pengajuan_surat.Versi_pengajuan'
-                    )
-                    ->where('ra.Tahapan_approval', 'Wadir 2')
-                    ->where('ra.Status_approval', 'Disetujui')
-                    ->whereRaw(
-                        '"ra"."Id_approval" = (
-                            SELECT MAX(ra2."Id_approval")
-                            FROM "riwayat_approval" AS ra2
-                            WHERE ra2."Id_pengajuan" = "ra"."Id_pengajuan"
-                              AND ra2."Versi_pengajuan" = "ra"."Versi_pengajuan"
-                              AND ra2."Tahapan_approval" = ?
-                        )',
-                        ['Wadir 2']
-                    );
-            })
-            ->whereExists(function ($approval) {
-                $approval
-                    ->selectRaw('1')
-                    ->from('riwayat_approval as ra')
-                    ->whereColumn(
-                        'ra.Id_pengajuan',
-                        'pengajuan_surat.Id_pengajuan'
-                    )
-                    ->whereColumn(
-                        'ra.Versi_pengajuan',
-                        'pengajuan_surat.Versi_pengajuan'
-                    )
-                    ->where('ra.Tahapan_approval', 'PPK')
-                    ->where('ra.Status_approval', 'Disetujui')
-                    ->whereRaw(
-                        '"ra"."Id_approval" = (
-                            SELECT MAX(ra2."Id_approval")
-                            FROM "riwayat_approval" AS ra2
-                            WHERE ra2."Id_pengajuan" = "ra"."Id_pengajuan"
-                              AND ra2."Versi_pengajuan" = "ra"."Versi_pengajuan"
-                              AND ra2."Tahapan_approval" = ?
-                        )',
-                        ['PPK']
-                    );
-            })
             ->orderByDesc('pengajuan_surat.Id_pengajuan')
             ->get()
             ->map(function ($item) {
@@ -103,78 +49,19 @@ class PermohonanMasukController extends Controller
         return view('ppbj.Permohonan.index', $hasil);
     }
 
-        /**
-     * Menampilkan detail permohonan masuk untuk PPBJ.
+    /**
+     * Detail permohonan yang sudah memenuhi seluruh prasyarat PPBJ.
      */
     public function show(int $id)
     {
-        // 1. Ambil pengajuan yang memenuhi syarat antrean PPBJ.
-        $pengajuan = PengajuanSurat::with(['pemohon', 'dokumen'])
+        $pengajuan = $this->queryPermohonanSiapPPBJ()
+            ->with(['pemohon', 'dokumen'])
             ->where('pengajuan_surat.Id_pengajuan', $id)
-            ->where(
-                'pengajuan_surat.Status_surat',
-                'Disetujui Wadir 2 & PPK'
-            )
-
-            // Persetujuan terakhir Wadir 2 harus Disetujui.
-            ->whereExists(function ($approval) {
-                $approval
-                    ->selectRaw('1')
-                    ->from('riwayat_approval as ra')
-                    ->whereColumn(
-                        'ra.Id_pengajuan',
-                        'pengajuan_surat.Id_pengajuan'
-                    )
-                    ->whereColumn(
-                        'ra.Versi_pengajuan',
-                        'pengajuan_surat.Versi_pengajuan'
-                    )
-                    ->where('ra.Tahapan_approval', 'Wadir 2')
-                    ->where('ra.Status_approval', 'Disetujui')
-                    ->whereRaw(
-                        '"ra"."Id_approval" = (
-                            SELECT MAX(ra2."Id_approval")
-                            FROM "riwayat_approval" AS ra2
-                            WHERE ra2."Id_pengajuan" = "ra"."Id_pengajuan"
-                              AND ra2."Versi_pengajuan" = "ra"."Versi_pengajuan"
-                              AND ra2."Tahapan_approval" = ?
-                        )',
-                        ['Wadir 2']
-                    );
-            })
-
-            // Persetujuan terakhir PPK harus Disetujui.
-            ->whereExists(function ($approval) {
-                $approval
-                    ->selectRaw('1')
-                    ->from('riwayat_approval as ra')
-                    ->whereColumn(
-                        'ra.Id_pengajuan',
-                        'pengajuan_surat.Id_pengajuan'
-                    )
-                    ->whereColumn(
-                        'ra.Versi_pengajuan',
-                        'pengajuan_surat.Versi_pengajuan'
-                    )
-                    ->where('ra.Tahapan_approval', 'PPK')
-                    ->where('ra.Status_approval', 'Disetujui')
-                    ->whereRaw(
-                        '"ra"."Id_approval" = (
-                            SELECT MAX(ra2."Id_approval")
-                            FROM "riwayat_approval" AS ra2
-                            WHERE ra2."Id_pengajuan" = "ra"."Id_pengajuan"
-                              AND ra2."Versi_pengajuan" = "ra"."Versi_pengajuan"
-                              AND ra2."Tahapan_approval" = ?
-                        )',
-                        ['PPK']
-                    );
-            })
             ->firstOrFail();
 
-        // 2. Tentukan versi pengajuan yang sedang aktif.
         $versiAktif = (int) ($pengajuan->Versi_pengajuan ?? 1);
 
-        // 3. Ambil dokumen hanya dari versi aktif.
+        // Dokumen hanya ditampilkan dari versi pengajuan aktif.
         $dokumen = $pengajuan->dokumen
             ->where('Versi_pengajuan', $versiAktif)
             ->sortBy('Id_dokumen')
@@ -197,7 +84,7 @@ class PermohonanMasukController extends Controller
             })
             ->values();
 
-        // 4. Ambil riwayat persetujuan versi aktif.
+        // Riwayat persetujuan hanya dari versi aktif.
         $riwayat = DB::table('riwayat_approval')
             ->leftJoin(
                 'users',
@@ -225,12 +112,95 @@ class PermohonanMasukController extends Controller
             ->orderBy('riwayat_approval.Id_approval')
             ->get();
 
-        // 5. Kirim data ke halaman detail.
         return view('ppbj.Permohonan.show', [
             'pengajuan' => $pengajuan,
             'versiAktif' => $versiAktif,
             'dokumen' => $dokumen,
             'riwayat' => $riwayat,
         ]);
+    }
+
+    /**
+     * Query bersama untuk memastikan permohonan benar-benar siap diproses PPBJ.
+     */
+    private function queryPermohonanSiapPPBJ(): Builder
+    {
+        $query = PengajuanSurat::query()
+            ->where(
+                'pengajuan_surat.Status_surat',
+                'Disetujui Wadir 2 & PPK'
+            );
+
+        // Harus memiliki alokasi MAK pada versi pengajuan aktif.
+        $query->whereExists(function ($alokasi) {
+            $alokasi
+                ->selectRaw('1')
+                ->from('alokasi_mak as am')
+                ->whereColumn(
+                    'am.Id_pengajuan',
+                    'pengajuan_surat.Id_pengajuan'
+                )
+                ->whereColumn(
+                    'am.Versi_pengajuan',
+                    'pengajuan_surat.Versi_pengajuan'
+                )
+                ->whereNotNull('am.Id_MAK');
+        });
+
+        // Keputusan terakhir dari setiap tahapan harus Disetujui.
+        $tahapanWajib = [
+            'Wadir 2',
+            'PPK',
+            'Memo Wadir 2',
+            'Memo PPK',
+        ];
+
+        foreach ($tahapanWajib as $tahapan) {
+            $query->whereExists(function ($approval) use ($tahapan) {
+                $approval
+                    ->selectRaw('1')
+                    ->from('riwayat_approval as ra')
+                    ->whereColumn(
+                        'ra.Id_pengajuan',
+                        'pengajuan_surat.Id_pengajuan'
+                    )
+                    ->whereColumn(
+                        'ra.Versi_pengajuan',
+                        'pengajuan_surat.Versi_pengajuan'
+                    )
+                    ->where(
+                        'ra.Tahapan_approval',
+                        $tahapan
+                    )
+                    ->where(
+                        'ra.Status_approval',
+                        'Disetujui'
+                    )
+                    ->whereNotExists(function ($keputusanLebihBaru) use ($tahapan) {
+                        $keputusanLebihBaru
+                            ->selectRaw('1')
+                            ->from('riwayat_approval as ra2')
+                            ->whereColumn(
+                                'ra2.Id_pengajuan',
+                                'ra.Id_pengajuan'
+                            )
+                            ->whereColumn(
+                                'ra2.Versi_pengajuan',
+                                'ra.Versi_pengajuan'
+                            )
+                            ->where(
+                                'ra2.Tahapan_approval',
+                                $tahapan
+                            )
+                            ->whereColumn(
+                                'ra2.Id_approval',
+                                '>',
+                                'ra.Id_approval'
+                            );
+                    });
+            });
+        }
+
+        return $query;
     }
 }

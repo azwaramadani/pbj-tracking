@@ -13,7 +13,7 @@ class PembayaranController extends Controller
     /** Persetujuan Paket Pembayaran: dokumen paket (kiri) serta informasi paket dan status persetujuan (kanan) */
     public function show(int $id)
     {
-        $paket = DataPembayaran::cari($id);
+        $paket = DataPembayaran::cari($id, $this->prefixRute);
 
         abort_if($paket === null, 404);
 
@@ -21,7 +21,10 @@ class PembayaranController extends Controller
     }
 
     /** Status yang boleh dipakai pada filter tabel Daftar Permohonan */
-    private const FILTER_STATUS = ['diproses', 'selesai', 'tinjauan'];
+    private const FILTER_STATUS = ['diproses',
+    'persetujuan',
+    'selesai',
+    'tinjauan',];
 
     /** Jumlah baris per halaman */
     private const PER_HALAMAN = 6;
@@ -33,7 +36,7 @@ class PembayaranController extends Controller
         $status = (string) $request->query('status', '');
         $status = in_array($status, self::FILTER_STATUS, true) ? $status : '';
 
-        $hasil = DataPembayaran::semua()
+        $hasil = DataPembayaran::semua($this->prefixRute)
             ->when($q !== '', fn ($c) => $c->filter(fn (array $p) => stripos($p['no_surat'], $q) !== false))
             ->when($status !== '', fn ($c) => $c->where('status', $status))
             ->values();

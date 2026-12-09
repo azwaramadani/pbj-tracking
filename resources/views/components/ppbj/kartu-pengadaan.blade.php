@@ -24,10 +24,18 @@
         </div>
         <div>
             <dt class="text-[12px] leading-4 text-gray-500">PPK</dt>
-            <dd class="mt-[5px] text-[14px] leading-5">{{ $data['ppk'] }}</dd>
+            <dd class="mt-[5px] text-[14px] leading-5">{{ $data['ppk'] ?? '-' }}</dd>
         </div>
     </dl>
 
+    @if (!empty($url))
     <a href="{{ $url }}"
-       class="mt-4 flex h-[38px] w-full items-center justify-center rounded-lg border border-gray-200 bg-white text-[13px] font-semibold text-brand-800 transition hover:bg-gray-50">{{ $labelTombol }}</a>
+       class="mt-4 flex h-[38px] w-full items-center justify-center rounded-lg border border-gray-200 bg-white text-[13px] font-semibold text-brand-800 transition hover:bg-gray-50">
+        {{ $labelTombol }}
+    </a>
+@else
+    <div class="mt-4 flex h-[38px] w-full items-center justify-center rounded-lg border border-gray-200 bg-gray-50 text-[13px] font-medium text-gray-500">
+        Dokumentasi penerimaan belum tersedia
+    </div>
+@endif
 </section>

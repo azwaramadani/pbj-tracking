@@ -50,7 +50,7 @@
         <div class="flex items-center gap-5">
             <h2 class="text-[20px] font-bold leading-7">{{ $judulTabel }}</h2>
             <!-- TODO Backend: isi angka dengan jumlah data yang ditugaskan kepada PPBJ -->
-            <span class="rounded-md border border-[#cdd9e3] bg-[#ebf3f9] px-[14px] py-[3px] text-[14px] text-gray-600">Total: {{ $total }} Permohonan</span>
+            <span class="rounded-md border border-[#cdd9e3] bg-[#ebf3f9] px-[14px] py-[3px] text-[14px] text-gray-600">Total: {{ $total }} Pembayaran</span>
         </div>
 
         {{-- Form pencarian + filter memakai method GET agar hasilnya bisa di-bookmark; backend membaca parameter "q" (nomor surat) dan "status" --}}
@@ -169,7 +169,7 @@
     </div>
 
     <!-- Footer tabel: keterangan jumlah dan navigasi halaman (komponen bersama x-pagination) -->
-    <x-pagination :paginasi="$paginasi" satuan="paket pengadaan" />
+    <x-pagination :paginasi="$paginasi" satuan="pembayaran" />
 </section>
 
 </div>

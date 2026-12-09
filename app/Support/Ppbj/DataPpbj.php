@@ -4,6 +4,8 @@ namespace App\Support\Ppbj;
 
 use App\Support\Ppk\DataTahap;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Carbon;
 
 /**
  * Sumber data contoh (dummy) untuk role PPBJ: Dashboard (pengadaan), Kontrak & SPK, dan Pembayaran.
@@ -50,12 +52,55 @@ class DataPpbj
     }
 
     /** Daftar pembayaran untuk Dashboard Pembayaran (34 data) */
-    public static function pembayaran(): Collection
-    {
-        static $cache = null;
-
-        return $cache ??= self::daftarSpk(1001, ['tinjauan', 'persetujuan', 'diproses', 'pembayaran', 'selesai'], ['tinjauan', 'persetujuan', 'diproses', 'pembayaran', 'selesai']);
-    }
+    /** Daftar pembayaran berdasarkan termin pengadaan */
+public static function pembayaran(): Collection
+{
+    return DB::table('termin_pengadaan as t')
+        ->join('pengadaan as p', 'p.Id_pengadaan', '=', 't.Id_pengadaan')
+        ->join('pengajuan_surat as ps', 'ps.Id_pengajuan', '=', 'p.Id_pengajuan')
+        ->leftJoin('pembayaran as pb', function ($join) {
+            $join->on('pb.Id_pengadaan', '=', 't.Id_pengadaan')
+                ->on('pb.Termin_ke', '=', 't.Termin_ke');
+        })
+        ->select([
+            't.Id_termin_pengadaan',
+            't.Termin_ke',
+            't.Nominal_termin',
+            'p.Id_pengadaan',
+            'p.Nomor_dokumen',
+            'p.Vendor',
+            'ps.No_surat',
+            'ps.Tanggal_surat',
+            'ps.Judul_surat',
+            'pb.Id_pembayaran',
+            'pb.Status_bayar',
+        ])
+        ->orderBy('p.Id_pengadaan')
+        ->orderBy('t.Termin_ke')
+        ->get()
+        ->map(function ($item) {
+            return [
+                'id' => (int) $item->Id_termin_pengadaan,
+                'pembayaran_id' => $item->Id_pembayaran,
+                'id_pengadaan' => (int) $item->Id_pengadaan,
+                'termin_ke' => (int) $item->Termin_ke,
+                'nominal_termin' => (float) $item->Nominal_termin,
+                'no_surat' => $item->No_surat,
+                'tgl_surat' => $item->Tanggal_surat
+                    ? Carbon::parse($item->Tanggal_surat)->translatedFormat('d M Y')
+                    : '-',
+                'nomor_spk' => $item->Nomor_dokumen ?: '-',
+                'judul' => $item->Judul_surat,
+                'vendor' => $item->Vendor ?: '-',
+                'status' => $item->Id_pembayaran
+                    ? ($item->Status_bayar ?: 'tinjauan')
+                    : 'tinjauan',
+                'tanggal' => $item->Tanggal_surat
+                    ? Carbon::parse($item->Tanggal_surat)->translatedFormat('d M Y')
+                    : '-',
+            ];
+        });
+}
 
     private static function daftarSpk(int $idAwal, array $mockup, array $siklus): Collection
     {
@@ -133,65 +178,115 @@ class DataPpbj
     }
 
     /** Detail pembayaran untuk satu pembayaran; null jika tidak ditemukan */
-    public static function detailPembayaran(int $id): ?array
-    {
-        $dasar = self::pembayaran()->firstWhere('id', $id);
+    /** Detail pembayaran berdasarkan ID termin */
+public static function detailPembayaran(int $id): ?array
+{
+    $dasar = DB::table('termin_pengadaan as t')
+        ->join('pengadaan as p', 'p.Id_pengadaan', '=', 't.Id_pengadaan')
+        ->join('pengajuan_surat as ps', 'ps.Id_pengajuan', '=', 'p.Id_pengajuan')
+->leftJoin('penugasan_ppk as tp', 'tp.Id_pengadaan', '=', 'p.Id_pengadaan')
+->leftJoin('users as u', 'u.Id_user', '=', 'tp.Id_user_ppk')
+->leftJoin('pembayaran as pb', function ($join) {
+            $join->on('pb.Id_pengadaan', '=', 't.Id_pengadaan')
+                ->on('pb.Termin_ke', '=', 't.Termin_ke');
+        })
+        ->where('t.Id_termin_pengadaan', $id)
+        ->select([
+            't.Id_termin_pengadaan',
+            't.Id_pengadaan',
+            't.Termin_ke',
+            'u.Nama_lengkap as ppk',
+            't.Nominal_termin',
+            'p.Nomor_dokumen',
+            'p.Vendor',
+            'ps.Id_pengajuan',
+            'ps.No_surat',
+            'ps.Tanggal_surat',
+            'ps.Judul_surat',
+            'ps.Asal_surat',
+            'pb.Id_pembayaran',
+            'pb.Status_bayar',
+        ])
+        ->first();
 
-        if ($dasar === null) {
-            return null;
-        }
-
-        $dokumen = fn (string $judul, string $berkas, string $tanggal) => ['judul' => $judul, 'keterangan' => "{$berkas} · PDF · 1,2 MB · {$tanggal}"];
-
-        return [
-            'id'     => $dasar['id'],
-            'status' => $dasar['status'],
-            ...self::ringkasanPengadaan(),
-            'vendor'         => 'PT. Global Sarana Abadi',
-            'kontrak_id'     => 953,
-            'kontrak'        => 'KTR/PBJ/2026/0145',
-            'penerimaan'     => '27 Okt 2026 · 30 PC diterima',
-            'catatan_terima' => 'Hendra Wijaya · Perlengkapan · 27 Oktober 2026 15:10 WIB.',
-            'catatan_paket'  => 'Paket diteruskan ke PPBJ hanya setelah PPK DAN Wadir 2 menyetujui.',
-
-            // Halaman Unggah Dokumen Pembayaran: hanya dokumen yang baru diunggah (tinjauan) atau seluruh dokumen yang terkirim (persetujuan)
-            'dokumen_unggah' => $dasar['status'] === 'tinjauan'
-                ? [$dokumen('Spesifikasi Teknis', 'Spesifikasi_AI_v2.pdf', '14 Okt 2026')]
-                : [
-                    $dokumen('Invoice', 'Invoice_GSA_0145.pdf', '28 Okt 2026'),
-                    $dokumen('Kontrak / SPK', 'Kontrak_AI_0145.pdf', '16 Okt 2026'),
-                    $dokumen('Kontrak / SPK', 'Kontrak_AI_0145.pdf', '16 Okt 2026'),
-                    $dokumen('Spesifikasi Teknis', 'Spesifikasi_AI_v2.pdf', '14 Okt 2026'),
-                ],
-
-            // Halaman Persetujuan Paket Pembayaran
-            'dokumen_paket'  => [
-                $dokumen('Invoice', 'Invoice_GSA_0145.pdf', '28 Okt 2026'),
-                $dokumen('Kontrak / SPK', 'Kontrak_AI_0145.pdf', '16 Okt 2026'),
-                $dokumen('Kontrak / SPK', 'Kontrak_AI_0145.pdf', '16 Okt 2026'),
-                $dokumen('Dokumen Pendukung', 'Surat_Jalan_GSA.pdf', '27 Okt 2026'),
-            ],
-            'penerbit'       => 'Mahfudh Al Rafif — PPBJ',
-            'tujuan'         => 'Keuangan — Linda Lestari',
-            'total'          => 'Rp450.000.000',
-            'id_paket'       => 'PAY/PBJ/2026/0145',
-            'nomor_perintah' => 'PP/PBJ/2026/0145',
-            'perintah'       => [
-                ['Nomor Perintah',   'PP/PBJ/2026/0145'],
-                ['ID Paket',         'PAY/PBJ/2026/0145'],
-                ['Nomor Pengadaan',  'PBJ-2026-0145'],
-                ['Penerbit',         'Mahfudh Al Rafif — PPBJ'],
-                ['Tanggal Terbit',   '30 Oktober 2026 10:00 WIB'],
-                ['Tujuan',           'Keuangan — Linda Lestari'],
-                ['Jumlah',           'Rp450.000.000'],
-                ['Kontrak',          'KTR/PBJ/2026/0145'],
-                ['Realisasi',        'Menunggu proses Keuangan'],
-            ],
-            'berkas_perintah' => $dokumen('Perintah Pembayaran', 'Perintah_Pembayaran_0145.pdf', '30 Okt 2026'),
-            // Tombol "Terbitkan Perintah" aktif hanya saat paket sudah disetujui dan perintah belum terbit (status diproses)
-            'bisa_terbit'    => $dasar['status'] === 'diproses',
-        ];
+    if (!$dasar) {
+        return null;
     }
+
+    $status = $dasar->Id_pembayaran
+        ? ($dasar->Status_bayar ?: 'tinjauan')
+        : 'tinjauan';
+
+    $dokumen = $dasar->Id_pembayaran
+        ? DB::table('dokumen_file')
+            ->where('Id_pembayaran', $dasar->Id_pembayaran)
+            ->orderBy('Id_dokumen')
+            ->get()
+            ->map(function ($item) {
+                $namaFile = basename($item->File_path);
+
+                return [
+                    'judul' => $item->Kategori_dokumen,
+                    'keterangan' => $namaFile . ' · ' .
+                        ($item->Tanggal_dokumen
+                            ? Carbon::parse($item->Tanggal_dokumen)->translatedFormat('d M Y')
+                            : '-'),
+                ];
+            })
+            ->values()
+            ->all()
+        : [];
+
+    $nominal = (float) $dasar->Nominal_termin;
+    $nominalFormat = 'Rp' . number_format($nominal, 0, ',', '.');
+
+    return [
+        'id' => (int) $dasar->Id_termin_pengadaan,
+        'pembayaran_id' => $dasar->Id_pembayaran,
+        'id_pengadaan' => (int) $dasar->Id_pengadaan,
+        'id_pengajuan' => (int) $dasar->Id_pengajuan,
+        'termin_ke' => (int) $dasar->Termin_ke,
+        'nominal_termin' => $nominal,
+        'status' => $status,
+
+        'judul' => $dasar->Judul_surat,
+        'kode' => $dasar->No_surat,
+        'unit' => $dasar->Asal_surat ?: '-',
+        'nilai' => $nominalFormat,
+        'vendor' => $dasar->Vendor ?: '-',
+        'ppk' => $dasar->ppk ?: '-',
+        'kontrak_id' => null,
+        'kontrak' => $dasar->Nomor_dokumen ?: '-',
+
+        'penerimaan' => '-',
+        'catatan_terima' => '-',
+        'catatan_paket' => 'Persetujuan PPK dan Wadir 2 dilakukan satu kali untuk seluruh pengadaan.',
+
+        'dokumen_unggah' => $dokumen,
+        'dokumen_paket' => $dokumen,
+
+        'penerbit' => '-',
+        'tujuan' => 'Bagian Keuangan',
+        'total' => $nominalFormat,
+        'id_paket' => '-',
+        'nomor_perintah' => '-',
+
+        'perintah' => [
+            ['Termin', 'Termin ke-' . $dasar->Termin_ke],
+            ['Nomor Surat', $dasar->No_surat],
+            ['Nomor Pengadaan', (string) $dasar->Id_pengadaan],
+            ['Jumlah', $nominalFormat],
+            ['Tujuan', 'Bagian Keuangan'],
+        ],
+
+        'berkas_perintah' => [
+            'judul' => 'Perintah Pembayaran',
+            'keterangan' => '-',
+        ],
+
+        'bisa_terbit' => $status === 'diproses',
+    ];
+}
 
     /** Ringkasan pengadaan yang sama pada semua halaman detail */
     private static function ringkasanPengadaan(): array

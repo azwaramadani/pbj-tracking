@@ -15,7 +15,7 @@
         <dl class="mt-[18px] grid grid-cols-1 gap-x-6 gap-y-[18px] md:grid-cols-[323px_1fr]">
             <div>
                 <dt class="text-[12px] font-medium uppercase leading-4 text-gray-500">Nomor Surat Pernyataan</dt>
-                <dd class="mt-[3px] text-[14px] leading-5 text-gray-900">{{ $permohonan['nomor_surat'] }}</dd>
+                <dd class="mt-[3px] text-[14px] leading-5 text-gray-900">{{ data_get($permohonan ?? [], 'nomor_surat', '-') }}</dd>
             </div>
             <div>
                 <dt class="text-[12px] font-medium uppercase leading-4 text-gray-500">Unit Pengaju</dt>

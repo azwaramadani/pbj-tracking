@@ -115,7 +115,7 @@
             kelas-kolom="grid-cols-[133px_1fr]" />
 
         <!-- Kartu status Perencanaan atau PPK pada detail tracking -->
-        @php $statusKedua = $paket[$kartuKedua ?? 'perencanaan']; @endphp
+        @php $statusKedua = $paket[$kartuKedua ?? 'kartu_ppk']; @endphp
         <x-unit.kartu-persetujuan
             :judul="$statusKedua['judul']"
             :subjudul="$statusKedua['subjudul']"
@@ -128,7 +128,7 @@
             Area aksi: tombol "Tentukan Keputusan" hanya tampil selama persetujuan belum lengkap ($paket['bisa_memutuskan']).
             Tombol hanya MEMBUKA modal; pengiriman keputusan terjadi lewat form POST di dalam modal Konfirmasi Persetujuan di bawah.
         -->
-        @if ($prefixRute === 'wadir2' && $paket['bisa_memutuskan'])
+        @if ($paket['bisa_memutuskan'])
             <button type="button" data-buka-modal="modal-konfirmasi"
                     class="h-10 w-full rounded-lg bg-tosca-900 text-[14px] font-semibold text-white transition hover:bg-tosca-800">Tentukan Keputusan</button>
         @endif
@@ -136,8 +136,12 @@
 </div>
 
 <!-- Modal Konfirmasi Persetujuan (komponen bersama dengan halaman Detail Permohonan; disembunyikan secara default) -->
-@if ($prefixRute === 'wadir2' && $paket['bisa_memutuskan'])
-    <x-wadir2.konfirmasi-persetujuan :record-id="$paket['id']" field-name="paket_id" />
+@if ($paket['bisa_memutuskan'])
+    <x-wadir2.konfirmasi-persetujuan
+    :record-id="$paket['id']"
+    field-name="paket_id"
+    :action="route($prefixRute . '.pembayaran.keputusan', $paket['id'])"
+/>
 @endif
 
 @endsection

@@ -9,7 +9,7 @@
 @php
     $bolehTentukanKeputusan =
         ($permohonan['status_surat'] ?? '') === 'Menunggu Persetujuan Awal'
-        && empty($permohonan['keputusan_wadir2']);
+        && empty($permohonan['keputusan_role']);
 @endphp
 
 {{--
@@ -119,9 +119,9 @@
     </button>
 @else
     <div class="mt-5 rounded-lg border border-gray-200 bg-gray-50 p-3">
-        <p class="text-[12px] text-gray-500">Keputusan Wadir 2</p>
+        <p class="text-[12px] text-gray-500">Keputusan {{ $permohonan['nama_tahapan_keputusan'] ?? 'Wadir 2' }}</p>
         <p class="mt-1 text-[14px] font-bold text-gray-800">
-            {{ $permohonan['keputusan_wadir2'] ?? $permohonan['status_surat'] }}
+            {{ $permohonan['keputusan_role'] ?? $permohonan['status_surat'] }}
         </p>
     </div>
 @endif

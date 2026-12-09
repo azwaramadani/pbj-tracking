@@ -13,7 +13,9 @@
 <div data-zona-unggah class="rounded-lg border border-dashed border-tosca-400 bg-[#f3f9fb] px-5 py-5 text-center transition data-[seret]:bg-[#e2f2f4]">
     <svg class="mx-auto h-6 w-6 text-brand-800" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z" /></svg>
     <p class="mt-2 text-[13px] font-bold leading-5">{{ $judul }}</p>
-    <p class="mt-1 text-[10px] leading-4 text-gray-500">Tarik berkas atau pilih file · PDF, XLSX, JPG · Maksimal 10 MB</p>
+    <p class="mt-1 text-[10px] leading-4 text-gray-500">
+    Tarik berkas atau pilih file · PDF, XLSX, JPG · Maksimal 10 MB
+</p>
 
     <p class="mt-3 text-left text-[11px] font-medium leading-4 text-gray-700">Berkas</p>
     <label class="mt-1.5 flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-left text-[13px] text-gray-800 transition hover:border-tosca-400">

@@ -59,7 +59,9 @@
 
             <label for="mata_anggaran_kegiatan" class="mb-[6px] mt-[14px] block text-[12px] font-semibold text-gray-800">Mata Anggaran Kegiatan (MAK)</label>
             <div class="relative">
-                <input id="mata_anggaran_kegiatan" name="mata_anggaran_kegiatan" type="text" readonly value="{{ $permohonan['anggaran']['mata_anggaran'] }}"
+                <input id="mata_anggaran_kegiatan" name="mata_anggaran_kegiatan" type="text" readonly
+       value="{{ collect($permohonan['anggaran']['daftar'] ?? [])->map(fn ($mak) => ($mak['kode'] ?? '-') . ' - ' . ($mak['nama'] ?? '-'))->implode(', ') }}"
+       class="h-10 w-full cursor-default rounded-lg border border-gray-200 bg-white pl-3 pr-9 text-[13px] text-gray-900 outline-none">
                        class="h-10 w-full cursor-default rounded-lg border border-gray-200 bg-white pl-3 pr-9 text-[13px] text-gray-900 outline-none">
                 <svg class="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />

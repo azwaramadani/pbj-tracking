@@ -35,6 +35,8 @@ class Pengadaan extends Model
     'Nominal_harga_perkiraan',
     'Nominal_harga_akhir',
     'Catatan_pengadaan',
+    'Nomor_dokumen',
+    'Jenis_dokumen',
 ];
 
     protected $casts = [

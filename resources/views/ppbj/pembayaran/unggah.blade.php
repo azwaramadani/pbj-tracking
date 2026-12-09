@@ -24,7 +24,13 @@
 
     <!-- ---------- KOLOM KIRI: ringkasan pengadaan + Dasar Pembayaran ---------- -->
     <div class="space-y-6">
-        <x-ppbj.kartu-pengadaan :data="$pembayaran" label-tombol="Lihat Dokumentasi Penerimaan" :url="route('ppbj.kontrak.penerimaan', $pembayaran['kontrak_id'])" />
+        <x-ppbj.kartu-pengadaan
+    :data="$pembayaran"
+    label-tombol="Lihat Dokumentasi Penerimaan"
+    :url="!empty($pembayaran['kontrak_id'])
+        ? route('ppbj.kontrak.penerimaan', $pembayaran['kontrak_id'])
+        : null"
+/>
 
         <!-- Kartu Dasar Pembayaran: nomor kontrak, ringkasan penerimaan barang, dan siapa yang mencatat -->
         <section class="rounded-2xl border border-gray-100 bg-white px-6 pb-6 pt-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)]">
@@ -49,7 +55,9 @@
         TODO Backend: isi action dengan route pengiriman dokumen pembayaran untuk persetujuan (mis. route('ppbj.pembayaran.kirim', $pembayaran['id'])).
         Form multipart membungkus zona unggah dan modal "Kirim Untuk Persetujuan". Field: pembayaran_id, dokumen_pembayaran (file pdf/xlsx/jpg maks 10 MB).
     --}}
-    <form method="POST" action="" enctype="multipart/form-data">
+    <form method="POST"
+      action="{{ route('ppbj.pembayaran.unggah', $pembayaran['id']) }}"
+      enctype="multipart/form-data">
         @csrf
         <input type="hidden" name="pembayaran_id" value="{{ $pembayaran['id'] }}">
 

@@ -18,34 +18,40 @@ class PermohonanController extends Controller
      * Detail pengajuan Wadir 2.
      */
     
+
 public function show(int $id)
 {
     $permohonan = DataDetailPermohonan::cari($id);
 
     abort_if($permohonan === null, 404);
 
-    // Ambil data pengajuan dan versi yang sedang aktif.
     $pengajuan = PengajuanSurat::where('Id_pengajuan', $id)
         ->firstOrFail();
 
     $versiAktif = (int) ($pengajuan->Versi_pengajuan ?? 1);
 
-    // Periksa keputusan Wadir 2 pada versi aktif saja.
-    $keputusanWadir2 = DB::table('riwayat_approval')
+    // Tentukan tahapan approval berdasarkan role yang sedang mengakses.
+    $tahapanApproval = $this->prefixRute === 'ppk'
+        ? 'PPK'
+        : 'Wadir 2';
+
+    $keputusanRole = DB::table('riwayat_approval')
         ->where('Id_pengajuan', $id)
         ->where('Versi_pengajuan', $versiAktif)
-        ->where('Tahapan_approval', 'Wadir 2')
+        ->where('Tahapan_approval', $tahapanApproval)
         ->orderByDesc('Id_approval')
         ->value('Status_approval');
 
     $permohonan['status_surat'] = $pengajuan->Status_surat;
-    $permohonan['keputusan_wadir2'] = $keputusanWadir2;
+    $permohonan['keputusan_role'] = $keputusanRole;
+    $permohonan['nama_tahapan_keputusan'] = $tahapanApproval;
 
     return view('wadir2.permohonan.show', [
         'permohonan' => $permohonan,
         'prefixRute' => $this->prefixRute,
     ]);
 }
+
 
 
 

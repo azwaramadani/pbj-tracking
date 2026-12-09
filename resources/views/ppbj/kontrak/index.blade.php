@@ -28,9 +28,18 @@
     ];
 @endphp
 
-{{-- Judul tabel mengikuti mockup ("Daftar Penerimaan"). Tombol "Detail" menuju Detail Kontrak (ppbj.kontrak.show) --}}
-<x-ppbj.dashboard :ringkasan="$ringkasan" judul-tabel="Daftar Penerimaan" :kolom="$kolom" :baris="$baris"
-                  :pil-status="$pilStatus" :total="$total" :paginasi="$paginasi" :filter="$filter"
-                  :url-halaman="route('ppbj.kontrak.index')" rute-detail="ppbj.kontrak.show" />
+{{-- Judul tabel: Daftar Pembayaran --}}
+<x-ppbj.dashboard
+    :ringkasan="$ringkasan"
+    judul-tabel="Daftar Pembayaran"
+    :kolom="$kolom"
+    :baris="$baris"
+    :pil-status="$pilStatus"
+    :total="$total"
+    :paginasi="$paginasi"
+    :filter="$filter"
+    :url-halaman="route('ppbj.pembayaran.index')"
+    rute-detail="ppbj.pembayaran.show"
+/>
 
 @endsection

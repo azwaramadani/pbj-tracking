@@ -17,6 +17,7 @@ class DokumenFile extends Model
         'Id_pengadaan',
         'Id_pengajuan',
         'Id_pembayaran',
+        'Id_user_uploader',
         'Versi_pengajuan',
         'Tanggal_dokumen',
         'File_path',
@@ -52,6 +53,15 @@ class DokumenFile extends Model
             Pengadaan::class,
             'Id_pengadaan',
             'Id_pengadaan'
+        );
+    }
+
+    public function uploader(): BelongsTo
+    {
+        return $this->belongsTo(
+            User::class,
+            'Id_user_uploader',
+            'Id_user'
         );
     }
 }

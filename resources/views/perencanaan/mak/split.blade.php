@@ -99,9 +99,10 @@
                 </label>
 
                 <div class="relative">
-                    <select name="mak_alokasi[]" 
+                    <select name="mak_alokasi[]" required
                         class="h-10 w-full appearance-none rounded-lg border border-gray-200 bg-white pl-3 pr-9 text-[13px] text-gray-900 outline-none transition focus:border-tosca-600 focus:ring-2 focus:ring-tosca-600/20">
                         <option value="" data-kategori="Belum dipilih">Pilih MAK</option>
+                    
 
                         @foreach ($split['opsi_mak'] as $opsi)
                             <option value="{{ $opsi['id'] }}"
@@ -163,7 +164,7 @@
             </label>
 
             <div class="relative">
-                <select name="mak_alokasi[]" 
+                <select name="mak_alokasi[]" required
                     class="h-10 w-full appearance-none rounded-lg border border-gray-200 bg-white pl-3 pr-9 text-[13px] text-gray-900 outline-none transition focus:border-tosca-600 focus:ring-2 focus:ring-tosca-600/20">
                     <option value="" data-kategori="Belum dipilih">Pilih MAK</option>
 
